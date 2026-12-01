@@ -41,12 +41,18 @@ These follow [ADR 0002](./adr/0002-runs-never-affect-each-other.md) and run on t
 4. Two runs with `MUI_CLI_NO_SERVER=1` in parallel do not share a Vite cache folder.
 5. A run writes nothing into the CLI's install folder or into a checkout. The test compares the file list before and after, and checks that `git status` in a checkout is clean.
 
-## Where the suite runs
+## How to run
 
-- A new `pnpm test:builds` script runs the CLI-copy checks on every change, with no network.
-- The release, PR build and project checks run when their fixtures are cached. They download once per machine.
-- Checkout checks run when `MUI_CLI_CHECKOUT_MATERIAL` or `MUI_CLI_CHECKOUT_X` points at a clone, and are skipped otherwise.
-- A nightly CI job clones both repos at their pinned tags, installs them and runs the whole matrix.
+```bash
+pnpm test:builds
+```
+
+- The suite lives in `test/builds/`. `matrix.mjs` lists the build kinds, `contract.test.mjs` runs the checks per build, and `independence.test.mjs` runs the parallel-run checks.
+- It needs Google Chrome and, on the first run, network access to install the release and PR builds. They are cached in `mui-cli-builds-cache` under the system temp folder, so later runs work offline.
+- A check for a known gap is a `todo` that names the step fixing it. The run exits 0 while todos fail, and the summary counts them. When a step lands, remove the `todo` from the checks it fixed so they guard the fix.
+- Two independence checks reproduce a race, so they fail only when the timing lines up: runs on two builds started together, and two in-process runs on a cold Vite cache. They stay as guards once step 1 lands.
+- Checkout builds will read a clone from `MUI_CLI_CHECKOUT_MATERIAL` or `MUI_CLI_CHECKOUT_X` once step 5 adds them. Until then their rows are todo.
+- A nightly CI job that clones both repos at their pinned tags and runs the whole matrix is still to do. The repo's only workflow today is the website's visual tests.
 
 ## Order
 
