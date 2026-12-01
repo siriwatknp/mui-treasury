@@ -8,6 +8,7 @@ export function registerAnnotate(program) {
     .option('--routes <file>', 'JSON of label routes keyed by height, width, padding-block, padding-inline, gap, icon (e.g. {"padding-block": {"gutter": "right", "shift": 20}}); pinned labels keep their place')
     .option('--theme <file>', 'render under this theme module (default-exports createTheme options)')
     .option('--scheme <light|dark>', 'annotation colors for a light or dark page', 'light')
+    .option('--pkg-version <version|url>', 'render with this @mui/material instead of the project\'s: an exact version (9.3.0) or a pinned PR build (https://pkg.pr.new/mui/material-ui/@mui/material@<commit>); installed once into ~/.cache/mui-cli')
     .option('--strict', 'exit 1 when labels collide')
     .option('--shot <file>', 'screenshot output path')
     .action((...args) => import('./annotate.run.mjs').then((m) => m.run(program, ...args)));

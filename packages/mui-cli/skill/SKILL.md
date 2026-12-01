@@ -91,4 +91,4 @@ Then stop and report. More checking past this point costs time without changing 
 
 - `references/demos.md`: docs demos, MUI X demos, `compose` into one runnable file.
 - `references/design-brief.md`: a theme from a design brief (`wizard`, `compile-theme`, `showcase DESIGN.md`).
-- `references/pictures.md`: `annotate` measurement images.
+- `references/pictures.md`: `annotate` measurement images, also of a Material UI PR build or another release (`--pkg-version`).

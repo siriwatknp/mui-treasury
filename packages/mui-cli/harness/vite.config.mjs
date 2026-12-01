@@ -13,9 +13,13 @@ const rendered = Object.keys(JSON.parse(fs.readFileSync(record, 'utf8')).compone
 // composites with no styles of their own (TextField) render too: every graph component the project's Material UI exports
 const { graph } = JSON.parse(fs.readFileSync(path.resolve(record, '../graph.json'), 'utf8'));
 const requireFromHost = createRequire(path.join(process.env.MUI_CLI_HOST_ROOT ?? process.cwd(), 'package.json'));
+const materialDir = process.env.MUI_CLI_MATERIAL_DIR || null;
+const MATERIAL_CORE = /^@mui\/(material|system|utils|styled-engine|private-theming|types|core-downloads-tracker)(\/|$)/;
+const requireMaterial = materialDir ? createRequire(path.join(materialDir, 'package.json')) : null;
+const requireFor = (entry) => (requireMaterial && MATERIAL_CORE.test(entry) ? requireMaterial : requireFromHost);
 const exported = (c) => {
   try {
-    requireFromHost.resolve(`@mui/material/${c.replace(/^Mui/, '')}`);
+    requireFor('@mui/material').resolve(`@mui/material/${c.replace(/^Mui/, '')}`);
     return true;
   } catch {
     return false;
@@ -29,7 +33,7 @@ const demoImports = demoDirs
   .flatMap((src) => [...src.matchAll(/from '(@mui\/(?:material|icons-material|system|utils)(?:\/[\w/-]+)?)'/g)].map((m) => m[1]));
 const resolvable = (entry) => {
   try {
-    requireFromHost.resolve(entry);
+    requireFor(entry).resolve(entry);
     return true;
   } catch {
     return false;
@@ -41,6 +45,21 @@ const muiEntries = [...new Set(['@mui/material/styles', '@mui/material/SvgIcon',
 
 export default {
   plugins: [react()],
+  ...(materialDir && {
+    cacheDir: path.join(materialDir, '.vite'),
+    resolve: {
+      alias: [
+        {
+          find: MATERIAL_CORE,
+          replacement: '@mui/$1$2',
+          customResolver(source, importer, options) {
+            return this.resolve(source, path.join(materialDir, 'package.json'), { ...options, skipSelf: true });
+          },
+        },
+      ],
+      dedupe: ['react', 'react-dom', '@emotion/react', '@emotion/styled'],
+    },
+  }),
   // the docs' static files the demos reference (avatars, card images), shipped by sync-compositions
   publicDir: path.resolve(fileURLToPath(import.meta.url), '../../data/material/public'),
   optimizeDeps: {
@@ -57,6 +76,7 @@ export default {
         path.resolve(fileURLToPath(import.meta.url), '../..'),
         ...(process.env.MUI_CLI_HOST_ROOT ? [process.env.MUI_CLI_HOST_ROOT, searchForWorkspaceRoot(process.env.MUI_CLI_HOST_ROOT)] : []),
         ...(process.env.MUI_CLI_THEME_DIR ? process.env.MUI_CLI_THEME_DIR.split(path.delimiter) : []),
+        ...(materialDir ? [materialDir] : []),
       ],
     },
   },

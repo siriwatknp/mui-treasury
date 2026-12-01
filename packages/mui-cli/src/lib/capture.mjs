@@ -24,13 +24,31 @@ const IDLE_MS = Number(process.env.MUI_CLI_SERVER_IDLE_MS ?? 5 * 60 * 1000);
 const SERVER_CODE = ['src/lib/renderServer.mjs', 'src/lib/renderEngine.mjs', 'harness/capture-main.jsx', 'harness/annotations.jsx', 'harness/vite.config.mjs', 'data/material/renders.json', 'data/material/graph.json'];
 const serverCode = () => [...SERVER_CODE, ...xStyledProducts().flatMap((p) => [`data/x/${p}/renders.json`, `data/x/${p}/graph.json`])];
 
-function serverKey(hostRoot) {
+function serverKey(hostRoot, materialDir = null) {
   const version = JSON.parse(fs.readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8')).version;
   const code = serverCode().map((f) => fs.statSync(path.join(PKG_ROOT, f)).mtimeMs).join(',');
-  return crypto.createHash('sha1').update(`${fs.realpathSync(PKG_ROOT)}|${version}|${hostRoot}|${code}`).digest('hex').slice(0, 12);
+  return crypto.createHash('sha1').update(`${fs.realpathSync(PKG_ROOT)}|${version}|${hostRoot}|${materialDir ?? ''}|${code}`).digest('hex').slice(0, 12);
 }
 
-const lockPath = (key) => path.join(os.tmpdir(), 'mui-cli', `render-${key}.json`);
+const LOCK_DIR = path.join(os.tmpdir(), 'mui-cli');
+const lockPath = (key) => path.join(LOCK_DIR, `render-${key}.json`);
+
+function projectLocks(hostRoot) {
+  let files = [];
+  try {
+    files = fs.readdirSync(LOCK_DIR).filter((f) => /^render-\w+\.json$/.test(f));
+  } catch {
+    return [];
+  }
+  return files.flatMap((f) => {
+    try {
+      const lock = JSON.parse(fs.readFileSync(path.join(LOCK_DIR, f), 'utf8'));
+      return lock.hostRoot === hostRoot ? [lock] : [];
+    } catch {
+      return [];
+    }
+  });
+}
 
 async function call(port, op, body, timeoutMs = 120000) {
   const res = await fetch(`http://127.0.0.1:${port}/${op}`, { method: 'POST', body: JSON.stringify(body ?? {}), signal: AbortSignal.timeout(timeoutMs) });
@@ -54,8 +72,8 @@ async function readLiveLock(key) {
 const covers = (dirs, dir) => dirs.some((d) => dir === d || dir.startsWith(`${d}${path.sep}`));
 
 /** A warm server whose Vite may read every dir in `themeDirs`: reuse it, restart it wider, or start one. */
-async function ensureServer(hostRoot, wanted) {
-  const key = serverKey(hostRoot);
+async function ensureServer(hostRoot, wanted, materialDir = null) {
+  const key = serverKey(hostRoot, materialDir);
   const live = await readLiveLock(key);
   if (live && wanted.every((dir) => covers(live.themeDirs, dir))) {
     return { port: live.port, warm: true };
@@ -64,10 +82,14 @@ async function ensureServer(hostRoot, wanted) {
     await call(live.port, 'stop', {}, 2000).catch(() => {});
     await new Promise((r) => setTimeout(r, 150));
   }
+  if (materialDir) {
+    const otherVersions = projectLocks(hostRoot).filter((lock) => lock.materialDir && lock.key !== key);
+    await Promise.all(otherVersions.map((lock) => call(lock.port, 'stop', {}, 2000).catch(() => {})));
+  }
   const themeDirs = [...new Set([...(live?.themeDirs ?? []), ...wanted])];
   fs.mkdirSync(path.dirname(lockPath(key)), { recursive: true });
   fs.rmSync(lockPath(key), { force: true });
-  spawn(process.execPath, [SERVER_ENTRY, JSON.stringify({ key, lockFile: lockPath(key), hostRoot, themeDirs, idleMs: IDLE_MS })], {
+  spawn(process.execPath, [SERVER_ENTRY, JSON.stringify({ key, lockFile: lockPath(key), hostRoot, themeDirs, materialDir, idleMs: IDLE_MS })], {
     detached: true,
     stdio: 'ignore',
     cwd: hostRoot,
@@ -91,14 +113,15 @@ export async function renderServerStatus(hostRoot = process.cwd()) {
   return { running: true, ...(await call(live.port, 'status', {}, 1000)), idleMs: IDLE_MS };
 }
 
-/** Stop this project's warm render server, if one is up. */
+/** Stop this project's warm render servers (its own Material UI and any --pkg-version one), if any are up. */
 export async function stopRenderServer(hostRoot = process.cwd()) {
-  const live = await readLiveLock(serverKey(hostRoot));
-  if (!live) {
+  const keys = [...new Set([serverKey(hostRoot), ...projectLocks(hostRoot).map((lock) => lock.key)])];
+  const live = (await Promise.all(keys.map(readLiveLock))).filter(Boolean);
+  if (!live.length) {
     return false;
   }
-  await call(live.port, 'stop', {}, 2000).catch(() => {});
-  for (let i = 0; i < 50 && (await readLiveLock(serverKey(hostRoot))); i += 1) {
+  await Promise.all(live.map((lock) => call(lock.port, 'stop', {}, 2000).catch(() => {})));
+  for (let i = 0; i < 50 && (await Promise.all(live.map((lock) => readLiveLock(lock.key)))).some(Boolean); i += 1) {
     await new Promise((r) => setTimeout(r, 100));
   }
   return true;
@@ -106,15 +129,23 @@ export async function stopRenderServer(hostRoot = process.cwd()) {
 
 /**
  * @param {(run: (cfg: object) => Promise<any>, helpers?: { screenshotElement: Function, screenshotDrawn: Function, forcePseudo: Function, interact: Function, renderSheet: Function, clear: Function }) => Promise<any>} fn
- * @param {{ themeFile?: string, colorScheme?: 'light' | 'dark', scale?: number, width?: number }} [options]
+ * @param {{ themeFile?: string, colorScheme?: 'light' | 'dark', scale?: number, width?: number, material?: { dir: string, version: string } }} [options]
  */
 let versionNoted = false;
-/** Once per run: say when the project's Material UI is not the version this CLI's data was built from. */
-async function noteVersion(hostRoot, note) {
+/** Once per run: name the --pkg-version build, or say when the project's Material UI is not the version this CLI's data was built from. */
+async function noteVersion(hostRoot, note, material) {
   if (versionNoted) {
     return;
   }
   versionNoted = true;
+  if (material) {
+    const { builtWith } = await import('./data.mjs');
+    const built = builtWith().material;
+    const majorMinor = (v) => v.split('.').slice(0, 2).join('.');
+    const drift = majorMinor(material.version) === majorMinor(built) ? '' : ` — data built with ${built}: parts changed since may be missing labels or fail to render`;
+    note(drift ? '⚠' : '📦', `rendering @mui/material ${material.version} from --pkg-version${drift}`);
+    return;
+  }
   try {
     const { createRequire } = await import('node:module');
     const { builtWith } = await import('./data.mjs');
@@ -129,10 +160,11 @@ async function noteVersion(hostRoot, note) {
   }
 }
 
-export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts = [], colorScheme, scale = 1, width = 900 } = {}) {
+export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts = [], colorScheme, scale = 1, width = 900, material = null } = {}) {
   const { step, note } = await import('./progress.mjs');
   const hostRoot = process.cwd();
-  await noteVersion(hostRoot, note);
+  const materialDir = material?.dir ?? null;
+  await noteVersion(hostRoot, note, material);
   const themeDirs = [...new Set([themeFile, ...otherThemeFiles, ...fonts.map((f) => f.file)].filter(Boolean).map((f) => path.dirname(path.resolve(f))))];
   const themeUrl = themeFile ? `/@fs/${path.resolve(themeFile)}` : undefined;
   // always sent, empty too: a reused page drops the fonts an earlier command loaded
@@ -153,7 +185,7 @@ export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts =
     let server = null;
     try {
       const starting = step('⚡', 'render server…');
-      server = await ensureServer(hostRoot, themeDirs);
+      server = await ensureServer(hostRoot, themeDirs, materialDir);
       starting.done(server.warm ? 'render server warm' : 'render server started');
     } catch (err) {
       note('↩', `render server unavailable (${err.message}) — rendering in-process`);
@@ -161,7 +193,7 @@ export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts =
     let opened = null;
     if (server) {
       opened = await call(server.port, 'open', pageOpts).catch(async () => {
-        server = await ensureServer(hostRoot, themeDirs).catch(() => null);
+        server = await ensureServer(hostRoot, themeDirs, materialDir).catch(() => null);
         return server ? call(server.port, 'open', pageOpts).catch(() => null) : null;
       });
     }
@@ -184,7 +216,7 @@ export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts =
   }
 
   const boot = step('🚀', 'starting the render harness (Vite + Chrome)…');
-  const engine = await bootEngine({ hostRoot, themeDirs });
+  const engine = await bootEngine({ hostRoot, themeDirs, materialDir });
   boot.done('harness up');
   const session = await engine.acquire(pageOpts);
   try {

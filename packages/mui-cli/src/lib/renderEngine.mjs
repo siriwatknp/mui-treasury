@@ -209,13 +209,14 @@ export function helpersFor(page) {
  * Vite (in-process, random port) + headless Chrome, with pages pooled per (colorScheme, scale, width).
  * A page goes back to the pool after its mount is cleared, so the next caller skips the page load.
  */
-export async function bootEngine({ hostRoot, themeDirs = [] }) {
+export async function bootEngine({ hostRoot, themeDirs = [], materialDir = null }) {
   const viteModule = await importPeer('vite');
   const playwright = await importPeer('playwright-core');
   const createServer = viteModule.createServer ?? viteModule.default?.createServer;
   const chromium = playwright.chromium ?? playwright.default?.chromium;
   process.env.MUI_CLI_HOST_ROOT = hostRoot;
   process.env.MUI_CLI_THEME_DIR = themeDirs.join(path.delimiter);
+  process.env.MUI_CLI_MATERIAL_DIR = materialDir ?? '';
   const vite = await createServer({
     root: HARNESS_DIR,
     configFile: path.join(HARNESS_DIR, 'vite.config.mjs'),

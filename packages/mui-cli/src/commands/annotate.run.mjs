@@ -67,13 +67,19 @@ export async function run(program, name, options) {
   renderFor(component, { props, slot });
   const propsKey = propsKeyOf(props);
   const themeFile = options.theme ? path.resolve(options.theme) : undefined;
-  const shot = path.resolve(options.shot ?? `annotate-${component.replace(/^Mui/, '')}${propsKey === 'base' ? '' : `-${propsKey.replace(/[=,]/g, '-')}`}.png`);
   const scheme = options.scheme === 'dark' ? 'dark' : 'light';
+  let material = null;
+  if (options.pkgVersion) {
+    const { ensureMaterial } = await import('../lib/pkgVersion.mjs');
+    const { step } = await import('../lib/progress.mjs');
+    material = await ensureMaterial(options.pkgVersion, { step });
+  }
+  const shot = path.resolve(options.shot ?? `annotate-${component.replace(/^Mui/, '')}${propsKey === 'base' ? '' : `-${propsKey.replace(/[=,]/g, '-')}`}${material ? `@${material.label}` : ''}.png`);
 
   const { withCapture } = await import('../lib/capture.mjs');
   const { out, render, selector, claims } = await withCapture(
     (runCapture, helpers) => drawSlot(runCapture, helpers, { component, slot, props, aspects, routes, scheme }, (drawn) => helpers.screenshotDrawn(drawn.selector, shot)),
-    { themeFile, colorScheme: scheme, scale: 2 },
+    { themeFile, colorScheme: scheme, scale: 2, material },
   );
   if (out.absent) {
     const label = component.replace(/^Mui/, '');
