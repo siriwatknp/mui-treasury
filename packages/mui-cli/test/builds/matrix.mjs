@@ -1,10 +1,11 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { CLI_ROOT, mui as run, muiAsync as runAsync } from '../helpers/cli.mjs';
 
-export const BUILD_CACHE = path.join(os.tmpdir(), 'mui-cli-builds-cache');
+export const BUILD_CACHE = path.join(os.tmpdir(), 'mui-cli-builds-cache', crypto.createHash('sha1').update(CLI_ROOT).digest('hex').slice(0, 8));
 const cliMaterial = JSON.parse(fs.readFileSync(createRequire(path.join(CLI_ROOT, 'package.json')).resolve('@mui/material/package.json'), 'utf8')).version;
 const MENU2_DEMO = 'https://github.com/mui/material-ui/blob/4a3b079/docs/data/material/components/menu2/demos/basic/BasicMenu2.tsx';
 

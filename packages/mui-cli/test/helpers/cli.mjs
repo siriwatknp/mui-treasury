@@ -27,34 +27,56 @@ const dataOf = (stdout) => {
   }
 };
 
-const parsed = ({ status, stdout, stderr }) => ({ status, stdout, stderr, out: `${stdout}${stderr}`, data: dataOf(stdout) });
+const parsed = ({ status, signal, error, stdout = '', stderr = '' }) => ({
+  status,
+  signal,
+  error,
+  stdout,
+  stderr,
+  out: `${stdout}${stderr}${signal ? `\n[killed by ${signal}]` : ''}${error ? `\n[${error.message}]` : ''}`,
+  data: dataOf(stdout),
+});
+
+const TIMEOUT_MS = 300000;
 
 export function mui(cwd, args, options) {
-  return parsed(spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: 'utf8', timeout: 300000, env: envFor(options) }));
+  return parsed(spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: 'utf8', timeout: TIMEOUT_MS, env: envFor(options) }));
 }
 
 export function muiAsync(cwd, args, options) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [BIN, ...args], { cwd, env: envFor(options) });
+    const child = spawn(process.execPath, [BIN, ...args], { cwd, env: envFor(options), timeout: TIMEOUT_MS });
     let stdout = '';
     let stderr = '';
-    child.stdout.on('data', (d) => {
+    child.stdout.setEncoding('utf8').on('data', (d) => {
       stdout += d;
     });
-    child.stderr.on('data', (d) => {
+    child.stderr.setEncoding('utf8').on('data', (d) => {
       stderr += d;
     });
-    child.on('close', (status) => resolve(parsed({ status, stdout, stderr })));
+    child.on('error', (error) => resolve(parsed({ status: null, error, stdout, stderr })));
+    child.on('close', (status, signal) => resolve(parsed({ status, signal, stdout, stderr })));
   });
 }
 
 export const label = (data, kind, measures, tone = null) => data?.items.find((i) => i.kind === kind && i.measures === measures && i.tone === tone && !i.icon)?.label;
 
+const readLock = (file) => {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+};
+
 export function projectServers(cwd) {
   const dir = path.join(os.tmpdir(), 'mui-cli');
+  if (!fs.existsSync(dir)) {
+    return [];
+  }
   return fs
     .readdirSync(dir)
-    .filter((f) => f.startsWith('render-'))
-    .map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')))
-    .filter((lock) => lock.hostRoot === cwd);
+    .filter((f) => /^render-\w+\.json$/.test(f))
+    .map((f) => readLock(path.join(dir, f)))
+    .filter((lock) => lock?.hostRoot === cwd);
 }

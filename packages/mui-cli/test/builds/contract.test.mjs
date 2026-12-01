@@ -66,7 +66,7 @@ for (const build of BUILDS) {
     assert.equal(button().data.renderedWith.material, build.material);
   });
 
-  test(name('1. the output names the build'), { todo: 'step 3 (--build)' }, () => {
+  test(name('1. the output names the build'), { todo: 'step 3 (--build): the output names the build and the path it loaded, which tells a project install from a release of the same version' }, () => {
     assert.equal(button().data.build?.kind, build.kind);
   });
 
@@ -89,10 +89,12 @@ for (const build of BUILDS) {
     assert.deepEqual(await inkOnEdges(r.data.shot, 8), { top: 0, right: 0, bottom: 0, left: 0 });
   });
 
+  const recordedSlots = (component, ...args) => new Set(mui(cwd, ['--json', 'component', component, ...args]).data?.rows.map((row) => row.slot));
   if (build.shippedRecord) {
     test(name('5. the style record lists the component slots'), () => {
-      const slots = new Set(mui(cwd, ['--json', 'component', 'Button']).data?.rows.map((row) => row.slot));
+      const slots = recordedSlots('Button');
       assert.ok(['endIcon', 'root', 'startIcon'].every((slot) => slots.has(slot)), [...slots].join(', '));
+      assert.equal(recordedSlots('Menu2Item').size, 0);
     });
   }
 
@@ -105,9 +107,8 @@ for (const build of BUILDS) {
       assert.deepEqual(r.data.collisions.labelOverComponent, ['16px']);
     });
 
-    test(name('5. the style record comes from this build'), { todo: 'step 4 (style records per build)' }, () => {
-      const slots = new Set(mui(cwd, ['--json', 'component', 'Menu2Item', ...build.args]).data?.rows.map((row) => row.slot));
-      assert.ok(slots.has('root'));
+    test(name('5. the style record comes from this build'), { todo: 'step 4 (style records per build): component does not take a build yet' }, () => {
+      assert.ok(recordedSlots('Menu2Item', ...build.args).has('root'));
     });
 
     test(name('6. a component only this build has renders from its demo'), () => {

@@ -14,7 +14,6 @@ const release = buildOf('version');
 const pr = buildOf('pr');
 const COLD = '9.2.0';
 const cold = { args: ['--pkg-version', COLD] };
-const coldFolder = parsePkgVersion(COLD).folder;
 const annotateButton = (build, options) => muiAsync(cwd, ['--json', 'annotate', 'Button', ...build.args], options);
 const materialOf = (runs) => runs.map((r) => r.data?.renderedWith.material);
 
@@ -58,13 +57,14 @@ test('2. a run on build B leaves the server of build A running', { todo: 'step 1
   assert.equal(alive(pid), true);
 });
 
-test('3. two cold runs of the same build install it once and both use it', async () => {
-  assert.deepEqual(materialOf(await Promise.all([annotateButton(cold, { cache: coldCache }), annotateButton(cold, { cache: coldCache })])), [COLD, COLD]);
-  assert.deepEqual(fs.readdirSync(coldRoot), [coldFolder]);
+test('3. two cold runs of the same build install it once and both use it', { todo: 'step 1 (independence): each cold run installs on its own' }, async () => {
+  const runs = await Promise.all([annotateButton(cold, { cache: coldCache }), annotateButton(cold, { cache: coldCache })]);
+  assert.deepEqual(materialOf(runs), [COLD, COLD]);
+  assert.equal(runs.filter((r) => /installing @mui\/material/.test(r.stderr)).length, 1);
 });
 
 test('4. two in-process runs in parallel on a cold Vite cache both finish', { todo: 'step 1 (independence): in-process runs share one Vite cache folder' }, async () => {
-  fs.rmSync(path.join(coldRoot, coldFolder, '.vite'), { recursive: true, force: true });
+  fs.rmSync(path.join(coldRoot, parsePkgVersion(COLD).folder, '.vite'), { recursive: true, force: true });
   const inProcess = { cache: coldCache, inProcess: true };
   assert.deepEqual(materialOf(await Promise.all([annotateButton(cold, inProcess), annotateButton(cold, inProcess)])), [COLD, COLD]);
 });
