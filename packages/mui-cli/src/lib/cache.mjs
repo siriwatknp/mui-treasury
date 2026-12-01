@@ -60,9 +60,11 @@ export function rendersDir() {
   return path.join(cacheRoot(), 'renders', hash(`${fs.realpathSync(PKG_ROOT)}|${cliVersion()}|${mtimes(RENDER_GENERATORS)}`));
 }
 
+export const runTag = () => `${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+
 export function writeAtomic(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
+  const temp = `${file}.${runTag()}`;
   fs.writeFileSync(temp, text);
   fs.renameSync(temp, file);
 }

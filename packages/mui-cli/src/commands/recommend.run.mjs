@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { runTag } from '../lib/cache.mjs';
 import { DATA_DIR } from '../lib/data.mjs';
 import { jsonOut } from '../lib/json.mjs';
 import { loadMuiStyles } from '../lib/muiStyles.mjs';
@@ -160,9 +161,10 @@ async function show(program, entries, options, projectDir) {
   const base = options.theme ? path.resolve(options.theme) : null;
   // a sibling of the theme, so its own imports still resolve and the render server already serves its folder
   const dir = base ? path.dirname(base) : projectDir;
-  const tmp = path.join(dir, `.mui-recommend-${e.id}.theme${base ? path.extname(base) : '.ts'}`);
+  const tag = runTag();
+  const tmp = path.join(dir, `.mui-recommend-${e.id}-${tag}.theme${base ? path.extname(base) : '.ts'}`);
   // a preset is a module of its own: copied next to the theme and imported, so its breakpoints helper resolves from the project
-  const presetCopy = preset ? path.join(dir, `.mui-recommend-preset-${e.id}.ts`) : null;
+  const presetCopy = preset ? path.join(dir, `.mui-recommend-preset-${e.id}-${tag}.ts`) : null;
   if (preset) {
     fs.copyFileSync(preset, presetCopy);
   }

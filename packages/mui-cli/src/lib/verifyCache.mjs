@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeAtomic } from './cache.mjs';
 import { parseSource, resolveRelative } from './themeCode.mjs';
 
 const PKG_ROOT = path.resolve(fileURLToPath(import.meta.url), '../../..');
@@ -177,13 +178,15 @@ export async function openCache({ hostRoot = process.cwd(), themeFile, fonts = [
   const shots = path.join(dir, 'shots');
   const theme = themeFile ? await themeKeys(themeFile) : { globalKey: 'vanilla', componentKey: () => '-' };
   const env = sha(cliKey(), packagesKey(hostRoot), fontsKey(fonts), theme.globalKey);
-  let stored = {};
-  try {
-    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    stored = saved.env === env ? saved.cases : {};
-  } catch {
-    // first run, or an unreadable cache: start empty
-  }
+  const savedCases = () => {
+    try {
+      const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+      return saved.env === env ? saved.cases : {};
+    } catch {
+      return {};
+    }
+  };
+  const stored = savedCases();
   const depsKey = (rendered) => sha(...rendered.map((n) => `${n}:${theme.componentKey(n)}`));
   return {
     /** The stored result of `c`, or null. `needsShot(result)` says whether this run puts it on the sheet. */
@@ -209,11 +212,9 @@ export async function openCache({ hostRoot = process.cwd(), themeFile, fonts = [
     },
     save() {
       try {
-        fs.mkdirSync(dir, { recursive: true });
-        const tmp = `${file}.${process.pid}.tmp`;
-        fs.writeFileSync(tmp, JSON.stringify({ env, cases: stored }));
-        fs.renameSync(tmp, file);
-        const kept = new Set(Object.values(stored).map((e) => e.shot).filter(Boolean));
+        const cases = { ...savedCases(), ...stored };
+        writeAtomic(file, JSON.stringify({ env, cases }));
+        const kept = new Set(Object.values(cases).map((e) => e.shot).filter(Boolean));
         for (const f of fs.existsSync(shots) ? fs.readdirSync(shots) : []) {
           if (!kept.has(path.join(shots, f))) {
             fs.rmSync(path.join(shots, f), { force: true });

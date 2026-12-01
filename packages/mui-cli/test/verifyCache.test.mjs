@@ -95,3 +95,18 @@ test('verify cache: reuse off runs every case and still keeps the fresh results'
   assert.equal(again.lookup(CASES.chip, noShot), null);
   assert.ok((await openCache({ hostRoot: p.dir, themeFile: p.theme })).lookup(CASES.chip, noShot));
 });
+
+test('verify cache: two runs open at once keep each other\'s results and screenshots', async () => {
+  const p = project();
+  const a = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  const b = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  const shot = path.join(p.dir, 'chip.png');
+  fs.writeFileSync(shot, 'png');
+  a.put({ ...resultOf(CASES.chip, RENDERED.chip), shot });
+  a.save();
+  b.put(resultOf(CASES.button, RENDERED.button));
+  b.save();
+  const next = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  assert.ok(next.lookup(CASES.button, noShot));
+  assert.ok(fs.existsSync(next.lookup(CASES.chip, () => true)?.shot ?? ''));
+});
