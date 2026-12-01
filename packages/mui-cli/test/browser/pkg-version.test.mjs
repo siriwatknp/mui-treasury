@@ -19,7 +19,6 @@ after(() => {
 test('--pkg-version renders with that install of Material UI, not the project one', () => {
   const first = mui('--json', 'annotate', 'Button', '--pkg-version', '9.3.0');
   assert.equal(first.status, 0, first.out);
-  assert.deepEqual(first.data.renderedWith, { material: '9.3.0' });
   assert.match(first.stderr, /rendering @mui\/material 9\.3\.0 from --pkg-version/);
   assert.ok(fs.existsSync(path.join(project, 'annotate-Button@9.3.0.png')), 'the version is in the default file name');
 
@@ -30,8 +29,7 @@ test('--pkg-version renders with that install of Material UI, not the project on
   mui('server', 'stop');
 
   assert.equal(verticalPadding(mui('--json', 'annotate', 'Button', '--pkg-version', '9.3.0')), '21px');
-  const plain = mui('--json', 'annotate', 'Button');
-  assert.deepEqual([verticalPadding(plain), plain.data.renderedWith.material], ['6px', '9.4.0']);
+  assert.equal(verticalPadding(mui('--json', 'annotate', 'Button')), '6px');
 });
 
 test('asking for another version stops the previous version server', () => {

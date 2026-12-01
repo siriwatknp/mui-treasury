@@ -7,6 +7,7 @@ import { BUILDS, mui } from './matrix.mjs';
 
 const cwd = project('build-contract');
 fs.writeFileSync(path.join(cwd, 'theme.mjs'), `export default { components: { MuiButton: { styleOverrides: { root: { padding: '9px 21px' } } } } };\n`);
+fs.writeFileSync(path.join(cwd, 'below.json'), JSON.stringify({ 'padding-inline': { gutter: 'bottom' } }));
 
 after(() => {
   mui(cwd, ['server', 'stop']);
@@ -99,8 +100,9 @@ for (const build of BUILDS) {
     const menu2 = once(() => annotate('Menu2Item', '--demo', build.menu2Demo));
 
     test(name('4. a label on a neighbouring item is a collision'), { todo: 'step 2 (scene measurement)' }, () => {
-      assert.equal(menu2().status, 0, menu2().out);
-      assert.notDeepEqual(menu2().data.collisions.labelOverComponent, []);
+      const r = annotate('Menu2Item', '--demo', build.menu2Demo, '--routes', 'below.json');
+      assert.equal(r.status, 0, r.out);
+      assert.deepEqual(r.data.collisions.labelOverComponent, ['16px']);
     });
 
     test(name('5. the style record comes from this build'), { todo: 'step 4 (style records per build)' }, () => {
