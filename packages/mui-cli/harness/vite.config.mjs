@@ -49,7 +49,7 @@ const buildEntries = materialDir
       .map((key) => `@mui/material/${key.slice(2)}`)
       .filter(resolvable)
   : [];
-const muiEntries = [...new Set(['@mui/material/styles', '@mui/material/SvgIcon', ...[...rendered, ...composites].map((c) => `@mui/material/${c.replace(/^Mui/, '')}`), ...demoImports.filter(resolvable), ...xEntries, ...buildEntries])];
+const muiEntries = [...new Set(['@mui/material/styles', '@mui/material/SvgIcon', '@mui/material/version', ...[...rendered, ...composites].map((c) => `@mui/material/${c.replace(/^Mui/, '')}`), ...demoImports.filter(resolvable), ...xEntries, ...buildEntries])];
 
 export default {
   plugins: [react()],

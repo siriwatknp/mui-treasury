@@ -121,7 +121,7 @@ export async function run(program, name, options) {
     process.exitCode = 1;
   }
   if (program.opts().json) {
-    jsonOut('annotate', { component, propsKey, selector, claims, ...out, shot, ...(demo && { demo: demo.url ?? demo.file }), ...(material && { material: material.version }) });
+    jsonOut('annotate', { component, propsKey, selector, claims, ...out, shot, ...(demo && { demo: demo.url ?? demo.file }) });
     return;
   }
   console.log(`annotate ${component.replace(/^Mui/, '')} [${propsKey}] ${slot}${render.kind === 'demo' ? ` · in ${demo ? '' : 'docs demo '}${render.demo}` : ''}\n`);

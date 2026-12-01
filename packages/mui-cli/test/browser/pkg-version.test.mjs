@@ -31,6 +31,10 @@ after(() => {
 });
 
 test('--pkg-version renders with that install of Material UI, not the project one', () => {
+  const renderedWith = (...args) => JSON.parse(mui('--json', 'annotate', 'Button', ...args).stdout).data.renderedWith;
+  assert.deepEqual(renderedWith('--pkg-version', '9.3.0'), { material: '9.3.0' });
+  assert.deepEqual(renderedWith(), { material: '9.4.0' });
+
   const first = mui('annotate', 'Button', '--pkg-version', '9.3.0');
   assert.equal(first.status, 0, first.out);
   assert.match(first.out, /rendering @mui\/material 9\.3\.0 from --pkg-version/);
