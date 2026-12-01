@@ -29,6 +29,7 @@ window.__muiCliUnmountAll = () => {
   roots.clear();
 };
 import { ThemeProvider, createTheme } from '@mui/material/styles';
+import { version as materialVersion } from '@mui/material/version';
 import Typography from '@mui/material/Typography';
 import { Annotate, resolveClaims } from './annotations.jsx';
 
@@ -1171,6 +1172,7 @@ async function drawAnnotations({ stage, demo, component }, cfg) {
     items: items.map((item) => ({ kind: item.kind, tone: item.tone ?? null, icon: Boolean(item.outline), measures: item.measures, label: item.label, gutter: item.route.gutter, rung: item.route.out ?? 0 })),
     collisions: { labelOverLabel, labelOverComponent },
     absent,
+    renderedWith: { material: materialVersion },
   };
 }
 

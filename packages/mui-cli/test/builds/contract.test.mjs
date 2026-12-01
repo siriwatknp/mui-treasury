@@ -1,0 +1,130 @@
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { label, project } from '../helpers/cli.mjs';
+import { BUILDS, mui } from './matrix.mjs';
+
+const cwd = project('build-contract');
+fs.writeFileSync(path.join(cwd, 'theme.mjs'), `export default { components: { MuiButton: { styleOverrides: { root: { padding: '9px 21px' } } } } };\n`);
+fs.writeFileSync(path.join(cwd, 'below.json'), JSON.stringify({ 'padding-inline': { gutter: 'bottom' } }));
+
+after(() => {
+  mui(cwd, ['server', 'stop']);
+  fs.rmSync(cwd, { recursive: true, force: true });
+});
+
+const once = (fn) => {
+  let result;
+  return () => (result ??= fn());
+};
+
+async function inkOnEdges(file, cssMargin) {
+  const { chromium } = await import('playwright-core');
+  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  try {
+    const page = await browser.newPage();
+    return await page.evaluate(
+      async ({ src, band }) => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const inked = (x0, x1, y0, y1) => {
+          const { data } = ctx.getImageData(x0, y0, x1 - x0, y1 - y0);
+          let count = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            count += Number(data[i] < 245 || data[i + 1] < 245 || data[i + 2] < 245);
+          }
+          return count;
+        };
+        const { width: w, height: h } = img;
+        return { top: inked(0, w, 0, band), right: inked(w - band, w, 0, h), bottom: inked(0, w, h - band, h), left: inked(0, band, 0, h) };
+      },
+      { src: `data:image/png;base64,${fs.readFileSync(file).toString('base64')}`, band: cssMargin * 2 },
+    );
+  } finally {
+    await browser.close();
+  }
+}
+
+for (const build of BUILDS) {
+  const name = (check) => `${check} [${build.kind}]`;
+  if (build.unavailable) {
+    test.todo(name(`every check: ${build.unavailable}`));
+    continue;
+  }
+  const annotate = (...args) => mui(cwd, ['--json', 'annotate', ...args, ...build.args]);
+  const button = once(() => annotate('Button'));
+
+  test(name('1. the page loaded this build'), () => {
+    assert.equal(button().status, 0, button().out);
+    assert.equal(button().data.renderedWith.material, build.material);
+  });
+
+  test(name('1. the output names the build'), { todo: 'step 3 (--build): the output names the build and the path it loaded, which tells a project install from a release of the same version' }, () => {
+    assert.equal(button().data.build?.kind, build.kind);
+  });
+
+  test(name('2. a theme override reaches the component'), () => {
+    const r = annotate('Button', '--theme', 'theme.mjs');
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual([label(r.data, 'band', 'y', 'padding'), label(r.data, 'band', 'x', 'padding')], ['9px', '21px']);
+  });
+
+  test(name('3. slots are found on the live page'), () => {
+    assert.deepEqual([label(button().data, 'bound', 'y'), label(button().data, 'band', 'y', 'padding'), label(button().data, 'band', 'x', 'padding')], ['36.5px', '6px', '8px']);
+    const chip = annotate('Chip', '--slot', 'deleteIcon');
+    assert.equal(chip.status, 0, chip.out);
+    assert.equal(label(chip.data, 'bound', 'y'), '22px');
+  });
+
+  test(name('4. a popup at the page edge is framed with a margin'), { todo: 'step 2 (scene measurement)' }, async () => {
+    const r = annotate('MenuItem');
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual(await inkOnEdges(r.data.shot, 8), { top: 0, right: 0, bottom: 0, left: 0 });
+  });
+
+  const recordedSlots = (component, ...args) => new Set(mui(cwd, ['--json', 'component', component, ...args]).data?.rows.map((row) => row.slot));
+  if (build.shippedRecord) {
+    test(name('5. the style record lists the component slots'), () => {
+      const slots = recordedSlots('Button');
+      assert.ok(['endIcon', 'root', 'startIcon'].every((slot) => slots.has(slot)), [...slots].join(', '));
+      assert.equal(recordedSlots('Menu2Item').size, 0);
+    });
+  }
+
+  if (build.menu2Demo) {
+    const menu2 = once(() => annotate('Menu2Item', '--demo', build.menu2Demo));
+
+    test(name('4. a label on a neighbouring item is a collision'), { todo: 'step 2 (scene measurement)' }, () => {
+      const r = annotate('Menu2Item', '--demo', build.menu2Demo, '--routes', 'below.json');
+      assert.equal(r.status, 0, r.out);
+      assert.deepEqual(r.data.collisions.labelOverComponent, ['16px']);
+    });
+
+    test(name('5. the style record comes from this build'), { todo: 'step 4 (style records per build): component does not take a build yet' }, () => {
+      assert.ok(recordedSlots('Menu2Item', ...build.args).has('root'));
+    });
+
+    test(name('6. a component only this build has renders from its demo'), () => {
+      assert.equal(menu2().status, 0, menu2().out);
+      assert.equal(label(menu2().data, 'bound', 'y'), '36px');
+      const bare = annotate('Menu2Item');
+      assert.equal(bare.status, 1);
+      assert.match(bare.out, /pass --demo/);
+    });
+  } else {
+    test(name('6. a component this build lacks asks for a demo'), () => {
+      const r = annotate('Menu2Item');
+      assert.equal(r.status, 1);
+      assert.match(r.out, /unknown component: Menu2Item .*pass --demo/);
+    });
+  }
+
+  test.todo(name('7. a stale recipe fails loudly: no build in the matrix has one yet, needs a fixture'));
+}

@@ -23,11 +23,11 @@ A check for a build kind that does not exist yet is written now and marked as a 
 
 ## Checks every build must pass
 
-1. **The run names the build it rendered.** The output and `--json` carry the build's kind and version, and the page reports the path and version of the `@mui/material` it actually loaded. The two must agree.
-2. **One copy of each library.** The page has exactly one React, one Emotion and one `@mui/material`. A theme override reaches the component: a `MuiButton` padding override is measured as given.
+1. **The run names the build it rendered.** The page reports the version of the `@mui/material` it actually loaded, and it matches the build. From step 3 the output and `--json` also carry the build's kind and the path it loaded, which tells a project install apart from a release of the same version.
+2. **A theme override reaches the component.** A `MuiButton` padding override is measured as given, which fails when the page loads a second copy of the theme context. Counting the copies of React, Emotion and `@mui/material` on the page is not checked yet.
 3. **Slots are found on the live page.** Button's root is measured. Chip's delete icon is found when `onDelete` is set.
 4. **The scene is framed.** A popup that lands at the left edge of the page, such as a Menu with no anchor, gives a picture with every label inside it and a margin around it. A label that sits on a neighbouring menu item is reported as a collision.
-5. **The style record matches the build.** Recording the build lists its components and slots. The PR build's record includes `MuiMenu2Item`, and the shipped release's record does not.
+5. **The style record matches the build.** The shipped record lists Button's slots and has no `MuiMenu2Item`. From step 4 the PR build's own record includes `MuiMenu2Item`.
 6. **A component the recipes don't know.** On the PR build, `annotate Menu2Item --demo <BasicMenu2.tsx>` passes, and without `--demo` it fails with a message that asks for one.
 7. **A stale recipe fails loudly.** When a shipped recipe does not render on a build, the run fails with a message naming the recipe and asking for `--demo`.
 
@@ -36,17 +36,24 @@ A check for a build kind that does not exist yet is written now and marked as a 
 These follow [ADR 0002](./adr/0002-runs-never-affect-each-other.md) and run on two builds at once.
 
 1. Two runs on different builds, started together, both finish with their own build's results.
-2. A run on build B never stops the server of a run on build A, including while A is rendering.
-3. Two cold runs of the same uninstalled build install it once, and both use that install.
-4. Two runs with `MUI_CLI_NO_SERVER=1` in parallel do not share a Vite cache folder.
-5. A run writes nothing into the CLI's install folder or into a checkout. The test compares the file list before and after, and checks that `git status` in a checkout is clean.
+2. After a run on build B, the server of build A is still running.
+3. Two cold runs of the same uninstalled build install it once, and both use that install. The check counts the installs each run reports, because the second install's folder is cleaned up and never shows in the cache.
+4. Two runs with `MUI_CLI_NO_SERVER=1` in parallel on a cold Vite cache both finish.
+5. A run writes nothing into the CLI's install folder. The test compares the CLI's own files and Vite cache folders before and after. Checking that `git status` in a checkout stays clean comes with step 5.
 
-## Where the suite runs
+## How to run
 
-- A new `pnpm test:builds` script runs the CLI-copy checks on every change, with no network.
-- The release, PR build and project checks run when their fixtures are cached. They download once per machine.
-- Checkout checks run when `MUI_CLI_CHECKOUT_MATERIAL` or `MUI_CLI_CHECKOUT_X` points at a clone, and are skipped otherwise.
-- A nightly CI job clones both repos at their pinned tags, installs them and runs the whole matrix.
+```bash
+pnpm test:builds
+```
+
+- The suite lives in `test/builds/`. `matrix.mjs` lists the build kinds, `contract.test.mjs` runs the checks per build, and `independence.test.mjs` runs the parallel-run checks.
+- It needs Google Chrome and network access. The release and PR builds install once per worktree into `mui-cli-builds-cache` under the system temp folder, in a folder named after the CLI's path. Independence checks 3 and 4 install 9.2.0 into a fresh folder on every run, so they need network every time.
+- Don't run `pnpm test:builds` twice at the same time in one worktree, or together with `pnpm test:browser`. Runs share the same Vite caches, and independence check 5 deletes a generated render file that a running server may be serving. Step 1 removes both limits.
+- A check for a known gap is a `todo` that names the step fixing it. The run exits 0 while todos fail, and the summary counts them. When a step lands, remove the `todo` from the checks it fixed so they guard the fix.
+- Two independence checks reproduce a race, so they fail only when the timing lines up: runs on two builds started together, and two in-process runs on a cold Vite cache. They stay as guards once step 1 lands.
+- Checkout builds will read a clone from `MUI_CLI_CHECKOUT_MATERIAL` or `MUI_CLI_CHECKOUT_X` once step 5 adds them. Until then their rows are todo.
+- A nightly CI job that clones both repos at their pinned tags and runs the whole matrix is still to do. Today the repo's one workflow, `.github/workflows/visual-tests.yml`, runs `pnpm test` for mui-cli but not `test:browser` or `test:builds`.
 
 ## Order
 

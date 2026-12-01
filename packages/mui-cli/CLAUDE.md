@@ -13,6 +13,7 @@ Agent-facing CLI for theming Material UI. Major version = Material UI major (CLI
 ```bash
 pnpm test            # unit
 pnpm test:browser    # renders in headless Chrome (needs Google Chrome)
+pnpm test:builds     # the same foundation checks on every build kind (docs/foundations.md); needs network, not alongside test:browser
 pnpm check-pins
 ```
 
