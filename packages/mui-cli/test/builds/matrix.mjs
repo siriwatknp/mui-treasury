@@ -17,7 +17,5 @@ export const BUILDS = [
   { kind: 'checkout-x', unavailable: 'step 5: checkout builds are not supported yet; they will read a clone from MUI_CLI_CHECKOUT_X' },
 ];
 
-export const buildOf = (kind) => BUILDS.find((build) => build.kind === kind);
-
 export const mui = (cwd, args, options) => run(cwd, args, { cache: BUILD_CACHE, ...options });
 export const muiAsync = (cwd, args, options) => runAsync(cwd, args, { cache: BUILD_CACHE, ...options });

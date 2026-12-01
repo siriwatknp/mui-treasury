@@ -4,14 +4,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { materialCacheRoot, parsePkgVersion } from '../../src/lib/pkgVersion.mjs';
 import { CLI_ROOT, project, projectServers } from '../helpers/cli.mjs';
-import { BUILD_CACHE, buildOf, mui, muiAsync } from './matrix.mjs';
+import { BUILD_CACHE, BUILDS, mui, muiAsync } from './matrix.mjs';
 
 const cwd = project('build-independence');
 const coldCache = path.join(cwd, 'cache');
 const coldRoot = materialCacheRoot({ XDG_CACHE_HOME: coldCache });
+const buildOf = (kind) => BUILDS.find((build) => build.kind === kind);
 const release = buildOf('version');
 const pr = buildOf('pr');
-const cold = { args: ['--pkg-version', '9.2.0'] };
+const COLD = '9.2.0';
+const cold = { args: ['--pkg-version', COLD] };
+const coldFolder = parsePkgVersion(COLD).folder;
 const annotateButton = (build, options) => muiAsync(cwd, ['--json', 'annotate', 'Button', ...build.args], options);
 const materialOf = (runs) => runs.map((r) => r.data?.renderedWith.material);
 
@@ -56,14 +59,14 @@ test('2. a run on build B leaves the server of build A running', { todo: 'step 1
 });
 
 test('3. two cold runs of the same build install it once and both use it', async () => {
-  assert.deepEqual(materialOf(await Promise.all([annotateButton(cold, { cache: coldCache }), annotateButton(cold, { cache: coldCache })])), ['9.2.0', '9.2.0']);
-  assert.deepEqual(fs.readdirSync(coldRoot), [parsePkgVersion('9.2.0').folder]);
+  assert.deepEqual(materialOf(await Promise.all([annotateButton(cold, { cache: coldCache }), annotateButton(cold, { cache: coldCache })])), [COLD, COLD]);
+  assert.deepEqual(fs.readdirSync(coldRoot), [coldFolder]);
 });
 
 test('4. two in-process runs in parallel on a cold Vite cache both finish', { todo: 'step 1 (independence): in-process runs share one Vite cache folder' }, async () => {
-  fs.rmSync(path.join(coldRoot, parsePkgVersion('9.2.0').folder, '.vite'), { recursive: true, force: true });
+  fs.rmSync(path.join(coldRoot, coldFolder, '.vite'), { recursive: true, force: true });
   const inProcess = { cache: coldCache, inProcess: true };
-  assert.deepEqual(materialOf(await Promise.all([annotateButton(cold, inProcess), annotateButton(cold, inProcess)])), ['9.2.0', '9.2.0']);
+  assert.deepEqual(materialOf(await Promise.all([annotateButton(cold, inProcess), annotateButton(cold, inProcess)])), [COLD, COLD]);
 });
 
 test('5. a run writes nothing into the CLI install', { todo: 'step 1 (independence): generated renders are written into harness/_renders' }, async () => {
