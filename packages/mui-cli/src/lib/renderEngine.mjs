@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { demosDir, rendersDir } from './cache.mjs';
 
 export const HARNESS_DIR = path.resolve(fileURLToPath(import.meta.url), '../../../harness');
 
@@ -217,6 +218,8 @@ export async function bootEngine({ hostRoot, themeDirs = [], materialDir = null 
   process.env.MUI_CLI_HOST_ROOT = hostRoot;
   process.env.MUI_CLI_THEME_DIR = themeDirs.join(path.delimiter);
   process.env.MUI_CLI_MATERIAL_DIR = materialDir ?? '';
+  process.env.MUI_CLI_RENDERS_DIR = rendersDir();
+  process.env.MUI_CLI_DEMOS_DIR = demosDir();
   const vite = await createServer({
     root: HARNESS_DIR,
     configFile: path.join(HARNESS_DIR, 'vite.config.mjs'),

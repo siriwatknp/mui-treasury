@@ -22,7 +22,7 @@ const SERVER_CAP = Number(process.env.MUI_CLI_SERVER_CAP ?? 4);
 
 // the server's own code, the harness it serves, and what decides Vite's up-front bundle (a later re-bundle splits the
 // theme context): an edit to any of them (development, a data sync) starts a fresh server
-const SERVER_CODE = ['src/lib/renderServer.mjs', 'src/lib/renderEngine.mjs', 'harness/capture-main.jsx', 'harness/annotations.jsx', 'harness/vite.config.mjs', 'data/material/renders.json', 'data/material/graph.json'];
+const SERVER_CODE = ['src/lib/renderServer.mjs', 'src/lib/renderEngine.mjs', 'src/lib/cache.mjs', 'src/lib/renders.mjs', 'src/lib/xFixtures.mjs', 'src/lib/xStyled.mjs', 'harness/capture-main.jsx', 'harness/annotations.jsx', 'harness/vite.config.mjs', 'data/material/renders.json', 'data/material/graph.json'];
 const serverCode = () => [...SERVER_CODE, ...xStyledProducts().flatMap((p) => [`data/x/${p}/renders.json`, `data/x/${p}/graph.json`])];
 
 const hash = (text) => crypto.createHash('sha1').update(text).digest('hex').slice(0, 12);

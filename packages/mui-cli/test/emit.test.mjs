@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { emitSpecs } from '../src/lib/emit.mjs';
-import { COMPOSITION_DEMOS_DIR, CONTENT_CASES_DIR, generatedUrl } from '../src/lib/renders.mjs';
+import { COMPOSITION_DEMOS_DIR, CONTENT_CASES_DIR, generatedFile, generatedUrl } from '../src/lib/renders.mjs';
 
 test('emit: a module per component with its cases, the sources they render, and results by case id', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mui-emit-'));
@@ -37,8 +37,7 @@ test('emit: a module per component with its cases, the sources they render, and 
 });
 
 test('a generated render can pin props the record gets wrong: FormControlLabel gets a real control', () => {
-  const file = path.join(path.dirname(new URL(import.meta.url).pathname), '../harness', generatedUrl('MuiFormControlLabel'));
-  const source = fs.readFileSync(file, 'utf8');
+  const source = fs.readFileSync(generatedFile(generatedUrl('MuiFormControlLabel')), 'utf8');
   assert.match(source, /import Checkbox from '@mui\/material\/Checkbox';/);
   assert.match(source, /\{\.\.\.\{ control: <Checkbox \/> \}\}>/);
 });

@@ -15,6 +15,9 @@ const { graph } = JSON.parse(fs.readFileSync(path.resolve(record, '../graph.json
 const requireFromHost = createRequire(path.join(process.env.MUI_CLI_HOST_ROOT ?? process.cwd(), 'package.json'));
 const CLI_ROOT = path.resolve(fileURLToPath(import.meta.url), '../..');
 const materialDir = process.env.MUI_CLI_MATERIAL_DIR || null;
+const rendersDir = process.env.MUI_CLI_RENDERS_DIR;
+const cliWritten = [rendersDir, process.env.MUI_CLI_DEMOS_DIR].filter(Boolean);
+const isBare = (id) => !id.startsWith('.') && !id.startsWith('/') && !id.startsWith('\0') && !/^[a-z]+:/.test(id);
 const MATERIAL_CORE = /^@mui\/(material|system|utils|styled-engine|private-theming|types|core-downloads-tracker)(\/|$)/;
 const ONE_COPY = /^@mui\/(material|system|utils|styled-engine|private-theming|types|core-downloads-tracker|icons-material)(\/|$)/;
 const requireMaterial = materialDir ? createRequire(path.join(materialDir, 'package.json')) : null;
@@ -52,7 +55,22 @@ const buildEntries = materialDir
 const muiEntries = [...new Set(['@mui/material/styles', '@mui/material/SvgIcon', '@mui/material/version', ...[...rendered, ...composites].map((c) => `@mui/material/${c.replace(/^Mui/, '')}`), ...demoImports.filter(resolvable), ...xEntries, ...buildEntries])];
 
 export default {
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: 'mui-cli-generated-renders',
+      enforce: 'pre',
+      async resolveId(id, importer, options) {
+        if (id.startsWith('/_renders/')) {
+          return path.join(rendersDir, id.slice('/_renders/'.length));
+        }
+        if (isBare(id) && cliWritten.some((dir) => importer?.startsWith(dir))) {
+          return this.resolve(id, path.join(CLI_ROOT, 'package.json'), { ...options, skipSelf: true });
+        }
+        return null;
+      },
+    },
+  ],
   ...(materialDir && { cacheDir: path.join(materialDir, '.vite') }),
   resolve: {
     alias: [
@@ -81,6 +99,7 @@ export default {
       // font packages --font names live there; pnpm keeps them in the workspace root's store), and the --theme dir
       allow: [
         CLI_ROOT,
+        rendersDir,
         ...(process.env.MUI_CLI_HOST_ROOT ? [process.env.MUI_CLI_HOST_ROOT, searchForWorkspaceRoot(process.env.MUI_CLI_HOST_ROOT)] : []),
         ...(process.env.MUI_CLI_THEME_DIR ? process.env.MUI_CLI_THEME_DIR.split(path.delimiter) : []),
         ...(materialDir ? [materialDir] : []),

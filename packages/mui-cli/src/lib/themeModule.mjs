@@ -1,9 +1,8 @@
 import fs from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-
-const PKG_ROOT = path.resolve(fileURLToPath(import.meta.url), '../../..');
+import { pathToFileURL } from 'node:url';
+import { cacheRoot } from './cache.mjs';
 
 export function stripTypes(source, file) {
   const emit = process.emitWarning;
@@ -22,6 +21,14 @@ export function stripTypes(source, file) {
 }
 
 const TS = /\.(ts|mts|tsx|jsx)$/;
+const BARE = /((?:from|import)\s*\(?\s*)(['"])([^'"./][^'"]*)\2/g;
+const resolvedFromCli = (spec) => {
+  try {
+    return import.meta.resolve(spec);
+  } catch {
+    return null;
+  }
+};
 const RESOLVE_EXT = ['', '.ts', '.mts', '.tsx', '.js', '.mjs', '.jsx', '/index.ts', '/index.tsx', '/index.js'];
 
 /**
@@ -41,9 +48,9 @@ async function toModule(abs) {
 }
 
 /**
- * A .ts module as an importable .mjs: types stripped, landed INSIDE the package so bare specifiers (@mui/material) still
- * resolve from our node_modules. Its relative imports (a theme's own tokens file) point back at the original files,
- * TypeScript ones stripped the same way, since a moved module can't resolve `./tokens` and Node only imports .ts from 22.18.
+ * A .ts module as an importable .mjs in the user cache, types stripped. A moved module resolves nothing on its own, so
+ * bare specifiers (@mui/material) are pinned to what the CLI itself resolves, and relative imports (a theme's own tokens
+ * file) point back at the original files, TypeScript ones stripped the same way, since Node only imports .ts from 22.18.
  */
 async function stripToCache(abs, dir, made) {
   const source = await toModule(abs);
@@ -55,7 +62,12 @@ async function stripToCache(abs, dir, made) {
       urls.set(spec, pathToFileURL(TS.test(target) ? await stripToCache(target, dir, made) : target).href);
     }
   }
-  const out = source.replace(pattern, (whole, lead, quote, spec) => (urls.has(spec) ? `${lead}${quote}${urls.get(spec)}${quote}` : whole));
+  const out = source
+    .replace(pattern, (whole, lead, quote, spec) => (urls.has(spec) ? `${lead}${quote}${urls.get(spec)}${quote}` : whole))
+    .replace(BARE, (whole, lead, quote, spec) => {
+      const url = resolvedFromCli(spec);
+      return url ? `${lead}${quote}${url}${quote}` : whole;
+    });
   const tmp = path.join(dir, `theme-${process.pid}-${Math.random().toString(36).slice(2)}.mjs`);
   fs.writeFileSync(tmp, out);
   made.push(tmp);
@@ -70,7 +82,7 @@ async function importThemeModule(file) {
   const made = [];
   let importPath = abs;
   if (TS.test(abs)) {
-    const dir = path.join(PKG_ROOT, 'node_modules', '.cache', 'mui-cli');
+    const dir = path.join(cacheRoot(), 'theme-modules');
     fs.mkdirSync(dir, { recursive: true });
     importPath = await stripToCache(abs, dir, made);
   }

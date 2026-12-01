@@ -31,7 +31,7 @@ const alive = (pid) => {
 };
 const ownFolders = () => [
   ...fs.readdirSync(CLI_ROOT).filter((entry) => entry !== 'node_modules' && entry !== 'vendor'),
-  ...fs.readdirSync(path.join(CLI_ROOT, 'node_modules')).filter((entry) => entry.startsWith('.vite')).map((entry) => path.join('node_modules', entry)),
+  ...fs.readdirSync(path.join(CLI_ROOT, 'node_modules')).filter((entry) => entry.startsWith('.vite') || entry === '.cache').map((entry) => path.join('node_modules', entry)),
 ];
 const installSnapshot = () =>
   ownFolders()
@@ -95,9 +95,9 @@ test('4. two in-process runs in parallel on a cold Vite cache both finish', { to
   assert.deepEqual(materialOf(await Promise.all([annotateButton(cold, inProcess), annotateButton(cold, inProcess)])), [COLD, COLD]);
 });
 
-test('5. a run writes nothing into the CLI install', { todo: 'step 1 (independence): generated renders are written into harness/_renders' }, async () => {
-  fs.rmSync(path.join(CLI_ROOT, 'harness/_renders/MuiButton.jsx'), { force: true });
+test('5. a run with a cold user cache writes nothing into the CLI install', { todo: 'step 1 (independence): Vite still caches into the CLI install' }, async () => {
+  fs.rmSync(path.join(CLI_ROOT, 'harness/_renders'), { recursive: true, force: true });
   const before = installSnapshot();
-  assert.equal((await annotateButton(buildOf('cli'))).status, 0);
+  assert.equal((await annotateButton(buildOf('cli'), { cache: path.join(cwd, 'cold-user-cache') })).status, 0);
   assert.deepEqual(installSnapshot(), before);
 });

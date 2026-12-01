@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from './data.mjs';
-import { HARNESS_DIR } from './renderEngine.mjs';
+import { rendersDir, writeOnce } from './cache.mjs';
 import { missingPackages } from './packages.mjs';
 import { loadGraph } from './seams.mjs';
 import { CHARTS, DATA_GRID, DATA_GRID_PREMIUM, DATE_PICKERS, RICH_TREE_VIEW, SIMPLE_TREE_VIEW } from './xFixtures.mjs';
@@ -63,12 +63,8 @@ export function mediaOf(row) {
 export const NODE = '@node';
 export const FN = '@fn';
 
-const put = (abs, text) => {
-  fs.mkdirSync(path.dirname(abs), { recursive: true });
-  if (!fs.existsSync(abs) || fs.readFileSync(abs, 'utf8') !== text) {
-    fs.writeFileSync(abs, text);
-  }
-};
+export const GENERATED_PREFIX = '/_renders/';
+export const generatedFile = (url) => path.join(rendersDir(), url.slice(GENERATED_PREFIX.length));
 
 /** Components that render nothing without props or children the prop types can't describe: what a generated render passes them. */
 export const RENDER_DEFAULTS = {
@@ -136,8 +132,8 @@ export function generatedUrl(component, parent, parentProps = {}, variant) {
   // a fixture that is more than `<C>` (a tree around its items) writes the element itself, given the props spread
   const element = defaults?.render ? defaults.render(spread) : `<C ${spread}>{${content}}</C>`;
   const inner = defaults?.frame ? `<div style={{ width: ${defaults.frame.width}, height: ${defaults.frame.height} }}>${element}</div>` : element;
-  put(
-    path.join(HARNESS_DIR, '_renders', `${name}.jsx`),
+  writeOnce(
+    generatedFile(`${GENERATED_PREFIX}${name}.jsx`),
     `import * as React from 'react';
 ${importOf(component)}
 ${parent ? `import P from '@mui/material/${short(parent)}';
@@ -147,7 +143,7 @@ const value = (v) => (v === '${NODE}' ? node : v === '${FN}' ? () => {} : v);
 export const Render = (props) => ${wrap(parent ? `<P${RENDER_DEFAULTS[parent]?.props ? ` {...${RENDER_DEFAULTS[parent].props}}` : ''}${wrapperProps}>${inner}</P>` : inner)};
 `,
   );
-  return `/_renders/${name}.jsx`;
+  return `${GENERATED_PREFIX}${name}.jsx`;
 }
 
 /** A shipped docs demo (data/material/render-demos/<slug>/<Name>.tsx), served by Vite from outside the harness root. */
