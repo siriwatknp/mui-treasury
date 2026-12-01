@@ -54,7 +54,7 @@ test('two diff runs on one theme at once both report the edit and leave no copy 
 
 test('two recommend --show runs on one theme at once both finish and leave no copy behind', async () => {
   const dir = repo();
-  const runs = await Promise.all([1, 2].map(() => muiAsync(dir, ['--json', 'recommend', 'shadows', '--preset', 'tailwind', '--show', '--theme', 'theme.ts'])));
+  const runs = await Promise.all([1, 2].map(() => muiAsync(dir, ['--json', 'recommend', 'shadows', '--preset', 'tailwind', '--show', '--theme', 'theme.ts'], { inProcess: false })));
   assert.deepEqual(runs.map((r) => r.status), [0, 0], runs.map((r) => r.out).join('\n'));
   assert.deepEqual(fs.readdirSync(dir).filter((f) => f.startsWith('.mui-')), []);
 });

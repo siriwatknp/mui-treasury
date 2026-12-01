@@ -11,6 +11,17 @@ const RENDER_GENERATORS = ['src/lib/renders.mjs', 'src/lib/xFixtures.mjs', 'src/
 // theme context): an edit to any of them (development, a data sync) is a new build key
 const RENDER_CODE = ['src/lib/renderServer.mjs', 'src/lib/renderEngine.mjs', 'src/lib/cache.mjs', ...RENDER_GENERATORS, 'harness/capture-main.jsx', 'harness/annotations.jsx', 'harness/vite.config.mjs', 'data/material/renders.json', 'data/material/graph.json'];
 
+const processAlive = (pid) => {
+  if (!pid) {
+    return true;
+  }
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === 'EPERM';
+  }
+};
 const hash = (text) => crypto.createHash('sha1').update(text).digest('hex').slice(0, 12);
 const cliVersion = () => JSON.parse(fs.readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8')).version;
 const mtimes = (files) => files.map((f) => fs.statSync(path.join(PKG_ROOT, f)).mtimeMs).join(',');
@@ -30,7 +41,10 @@ export function viteCacheFor(build) {
   const shared = path.join(root, build);
   const complete = (dir) => fs.existsSync(path.join(dir, 'deps', '_metadata.json'));
   fs.mkdirSync(root, { recursive: true });
-  const own = fs.mkdtempSync(path.join(root, `${build}.run-`));
+  for (const left of fs.readdirSync(root).filter((name) => !processAlive(Number(name.match(/\.run-(\d+)-/)?.[1])))) {
+    fs.rmSync(path.join(root, left), { recursive: true, force: true });
+  }
+  const own = fs.mkdtempSync(path.join(root, `${build}.run-${process.pid}-`));
   if (complete(shared)) {
     fs.cpSync(shared, own, { recursive: true });
   }
