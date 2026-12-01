@@ -21,8 +21,12 @@ export function parsePkgVersion(input) {
   throw new Error(`--pkg-version takes ${PKG_VERSION_USAGE}, got "${value}"`);
 }
 
+export function cacheRoot(env = process.env) {
+  return path.join(env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'mui-cli');
+}
+
 export function materialCacheRoot(env = process.env) {
-  return path.join(env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'mui-cli', 'material');
+  return path.join(cacheRoot(env), 'material');
 }
 
 const installedVersion = (dir) => {

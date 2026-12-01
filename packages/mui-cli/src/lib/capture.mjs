@@ -129,7 +129,7 @@ export async function stopRenderServer(hostRoot = process.cwd()) {
 
 /**
  * @param {(run: (cfg: object) => Promise<any>, helpers?: { screenshotElement: Function, screenshotDrawn: Function, forcePseudo: Function, interact: Function, renderSheet: Function, clear: Function }) => Promise<any>} fn
- * @param {{ themeFile?: string, colorScheme?: 'light' | 'dark', scale?: number, width?: number, material?: { dir: string, version: string } }} [options]
+ * @param {{ themeFile?: string, colorScheme?: 'light' | 'dark', scale?: number, width?: number, material?: { dir: string, version: string }, demoFile?: string }} [options]
  */
 let versionNoted = false;
 /** Once per run: name the --pkg-version build, or say when the project's Material UI is not the version this CLI's data was built from. */
@@ -160,12 +160,12 @@ async function noteVersion(hostRoot, note, material) {
   }
 }
 
-export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts = [], colorScheme, scale = 1, width = 900, material = null } = {}) {
+export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts = [], colorScheme, scale = 1, width = 900, material = null, demoFile = null } = {}) {
   const { step, note } = await import('./progress.mjs');
   const hostRoot = process.cwd();
   const materialDir = material?.dir ?? null;
   await noteVersion(hostRoot, note, material);
-  const themeDirs = [...new Set([themeFile, ...otherThemeFiles, ...fonts.map((f) => f.file)].filter(Boolean).map((f) => path.dirname(path.resolve(f))))];
+  const themeDirs = [...new Set([themeFile, demoFile, ...otherThemeFiles, ...fonts.map((f) => f.file)].filter(Boolean).map((f) => path.dirname(path.resolve(f))))];
   const themeUrl = themeFile ? `/@fs/${path.resolve(themeFile)}` : undefined;
   // always sent, empty too: a reused page drops the fonts an earlier command loaded
   const fontUrls = fonts.map((f) => (f.kind === 'css' ? { css: `/@fs/${f.file}` } : { family: f.family, url: `/@fs/${f.file}` }));

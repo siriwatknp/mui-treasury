@@ -27,17 +27,30 @@ export function claimsFor(selector, aspects, routes = {}) {
 }
 
 /** One annotated render of `slot`, in an open capture session: what `annotate` draws and the claims it drew from. */
-export async function drawSlot(runCapture, helpers, { component, slot = 'root', props = {}, aspects, routes = {}, scheme = 'light' }, whileHeld) {
+export async function drawSlot(runCapture, helpers, { component, slot = 'root', props = {}, aspects, routes = {}, scheme = 'light', demo = null }, whileHeld = async () => {}) {
   const { annotateSelector, captureWith, renderFor, slotsOf } = await import('../lib/renders.mjs');
-  const render = renderFor(component, { props, slot });
+  const known = await slotsOf(component);
   const selector = annotateSelector(component, slot);
   const claims = claimsFor(selector, aspects, routes);
-  const out = await captureWith(runCapture, helpers, { component, render, target: slot }, { slots: await slotsOf(component), annotate: { claims, scheme } }, whileHeld);
-  return { out, render, selector, claims };
+  const cfg = { slots: known.length ? known : [...new Set(['root', slot])], annotate: { claims, scheme } };
+  const draw = (render) => captureWith(runCapture, helpers, { component, render, target: slot }, cfg, (out) => (out.absent ? null : whileHeld(out)));
+  if (!demo) {
+    const render = renderFor(component, { props, slot });
+    return { out: await draw(render), render, selector, claims };
+  }
+  const render = { kind: 'demo', demo: demo.label, url: `/@fs${demo.file}`, props: {}, interaction: [] };
+  const out = await draw(render);
+  if (out.absent !== 'missing') {
+    return { out, render, selector, claims };
+  }
+  await helpers.clear();
+  const opened = { ...render, interaction: ['popup'] };
+  return { out: await draw(opened), render: opened, selector, claims };
 }
 
 export async function run(program, name, options) {
-  const target = resolveToken(name);
+  const bareName = name.replace(/^Unstable_/, '');
+  const target = resolveToken(bareName);
   if (target?.kind === 'x' && !target.component) {
     const { X_STYLED, xStyledProducts } = await import('../lib/xStyled.mjs');
     if (xStyledProducts().includes(target.product)) {
@@ -50,7 +63,7 @@ export async function run(program, name, options) {
     const covered = ['Material UI', ...xStyledProducts().map((p) => `MUI X ${xProductLabel[p]}`)].join(', ');
     throw new Error(`${target.label} is MUI X — style rows cover ${covered} for now; \`mui demos ${target.product}\` lists its demos`);
   }
-  const component = target?.component ?? `Mui${name}`;
+  const component = target?.component ?? `Mui${bareName}`;
   const aspects = (options.aspects ?? DEFAULT_ASPECTS).split(',').map((a) => a.trim());
   const unknown = aspects.filter((a) => !ASPECTS.includes(a));
   if (unknown.length) {
@@ -58,43 +71,60 @@ export async function run(program, name, options) {
   }
   const routes = options.routes ? JSON.parse(fs.readFileSync(path.resolve(options.routes), 'utf8')) : {};
   const props = options.props ? parsePropsKey(options.props) : {};
+  if (options.demo && options.props) {
+    throw new Error('--props sets the generated render; with --demo, set the props in the demo file');
+  }
+  const { step, note } = await import('../lib/progress.mjs');
+  let demo = null;
+  if (options.demo) {
+    const { ensureDemo } = await import('../lib/demoSource.mjs');
+    demo = await ensureDemo(options.demo, { step });
+  }
   const { renderFor, slotsOf, propsKeyOf } = await import('../lib/renders.mjs');
-  if (!(await slotsOf(component)).length) {
-    throw new Error(`unknown component: ${name} — \`mui component\` lists them`);
+  const known = (await slotsOf(component)).length > 0;
+  if (!known && !demo) {
+    throw new Error(`unknown component: ${name} — \`mui component\` lists them; for a component newer than this CLI's data (one a PR adds), pass --demo <file|link> with a demo that renders it`);
   }
   const slot = options.slot ?? 'root';
-  // a slot that can't be shown fails before the render starts
-  renderFor(component, { props, slot });
+  if (!demo) {
+    // a slot that can't be shown fails before the render starts
+    renderFor(component, { props, slot });
+  }
   const propsKey = propsKeyOf(props);
   const themeFile = options.theme ? path.resolve(options.theme) : undefined;
   const scheme = options.scheme === 'dark' ? 'dark' : 'light';
+  const pkgVersion = options.pkgVersion ?? demo?.impliedPkgVersion;
+  if (!options.pkgVersion && demo?.impliedPkgVersion) {
+    note('🔗', `the --demo link is pinned to a material-ui commit: rendering with its PR build (${demo.impliedPkgVersion})`);
+  }
   let material = null;
-  if (options.pkgVersion) {
+  if (pkgVersion) {
     const { ensureMaterial } = await import('../lib/pkgVersion.mjs');
-    const { step } = await import('../lib/progress.mjs');
-    material = await ensureMaterial(options.pkgVersion, { step });
+    material = await ensureMaterial(pkgVersion, { step });
   }
   const shot = path.resolve(options.shot ?? `annotate-${component.replace(/^Mui/, '')}${propsKey === 'base' ? '' : `-${propsKey.replace(/[=,]/g, '-')}`}${material ? `@${material.label}` : ''}.png`);
 
   const { withCapture } = await import('../lib/capture.mjs');
   const { out, render, selector, claims } = await withCapture(
-    (runCapture, helpers) => drawSlot(runCapture, helpers, { component, slot, props, aspects, routes, scheme }, (drawn) => helpers.screenshotDrawn(drawn.selector, shot)),
-    { themeFile, colorScheme: scheme, scale: 2, material },
+    (runCapture, helpers) => drawSlot(runCapture, helpers, { component, slot, props, aspects, routes, scheme, demo }, (drawn) => helpers.screenshotDrawn(drawn.selector, shot)),
+    { themeFile, colorScheme: scheme, scale: 2, material, demoFile: demo?.file },
   );
   if (out.absent) {
     const label = component.replace(/^Mui/, '');
     const why = { missing: 'is not in this render', hidden: 'is in this render but hidden (visibility: hidden — shown on hover or in a state)', empty: 'is in this render but has no size (0×0)' }[out.absent];
-    throw new Error(`${label} ${slot} ${why} — pass --props that show it; \`mui component ${label} --slot ${slot}\` lists the selectors it is styled under`);
+    const fix = demo ? `check that ${demo.label} renders it (a closed popup is opened by clicking its trigger)` : 'pass --props that show it';
+    const where = known ? `; \`mui component ${label} --slot ${slot}\` lists the selectors it is styled under` : '';
+    throw new Error(`${label} ${slot} ${why} — ${fix}${where}`);
   }
   const collided = out.collisions.labelOverLabel.length + out.collisions.labelOverComponent.length;
   if (options.strict && collided) {
     process.exitCode = 1;
   }
   if (program.opts().json) {
-    jsonOut('annotate', { component, propsKey, selector, claims, ...out, shot });
+    jsonOut('annotate', { component, propsKey, selector, claims, ...out, shot, ...(demo && { demo: demo.url ?? demo.file }), ...(material && { material: material.version }) });
     return;
   }
-  console.log(`annotate ${component.replace(/^Mui/, '')} [${propsKey}] ${slot}${render.kind === 'demo' ? ` · in docs demo ${render.demo}` : ''}\n`);
+  console.log(`annotate ${component.replace(/^Mui/, '')} [${propsKey}] ${slot}${render.kind === 'demo' ? ` · in ${demo ? '' : 'docs demo '}${render.demo}` : ''}\n`);
   for (const item of out.items) {
     const what = item.kind === 'band' ? `${item.tone} ${item.tone === 'gap' ? 'between children' : item.measures === 'x' ? 'left/right' : 'top/bottom'}` : item.icon ? 'icon' : item.measures === 'x' ? 'width' : 'height';
     console.log(`  ${what.padEnd(22)} ${item.label.padEnd(14)} label ${item.gutter}`);

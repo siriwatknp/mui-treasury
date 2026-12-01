@@ -13,8 +13,10 @@ const rendered = Object.keys(JSON.parse(fs.readFileSync(record, 'utf8')).compone
 // composites with no styles of their own (TextField) render too: every graph component the project's Material UI exports
 const { graph } = JSON.parse(fs.readFileSync(path.resolve(record, '../graph.json'), 'utf8'));
 const requireFromHost = createRequire(path.join(process.env.MUI_CLI_HOST_ROOT ?? process.cwd(), 'package.json'));
+const CLI_ROOT = path.resolve(fileURLToPath(import.meta.url), '../..');
 const materialDir = process.env.MUI_CLI_MATERIAL_DIR || null;
 const MATERIAL_CORE = /^@mui\/(material|system|utils|styled-engine|private-theming|types|core-downloads-tracker)(\/|$)/;
+const ONE_COPY = /^@mui\/(material|system|utils|styled-engine|private-theming|types|core-downloads-tracker|icons-material)(\/|$)/;
 const requireMaterial = materialDir ? createRequire(path.join(materialDir, 'package.json')) : null;
 const requireFor = (entry) => (requireMaterial && MATERIAL_CORE.test(entry) ? requireMaterial : requireFromHost);
 const exported = (c) => {
@@ -41,25 +43,30 @@ const resolvable = (entry) => {
 };
 // MUI X packages with style rows, when the project has them (a project without MUI X renders Material UI only)
 const xEntries = xStyledProducts().map((p) => X_STYLED[p].package).filter(resolvable);
-const muiEntries = [...new Set(['@mui/material/styles', '@mui/material/SvgIcon', ...[...rendered, ...composites].map((c) => `@mui/material/${c.replace(/^Mui/, '')}`), ...demoImports.filter(resolvable), ...xEntries])];
+const buildEntries = materialDir
+  ? Object.keys(JSON.parse(fs.readFileSync(requireMaterial.resolve('@mui/material/package.json'), 'utf8')).exports ?? {})
+      .filter((key) => /^\.\/\w+$/.test(key))
+      .map((key) => `@mui/material/${key.slice(2)}`)
+      .filter(resolvable)
+  : [];
+const muiEntries = [...new Set(['@mui/material/styles', '@mui/material/SvgIcon', ...[...rendered, ...composites].map((c) => `@mui/material/${c.replace(/^Mui/, '')}`), ...demoImports.filter(resolvable), ...xEntries, ...buildEntries])];
 
 export default {
   plugins: [react()],
-  ...(materialDir && {
-    cacheDir: path.join(materialDir, '.vite'),
-    resolve: {
-      alias: [
-        {
-          find: MATERIAL_CORE,
-          replacement: '@mui/$1$2',
-          customResolver(source, importer, options) {
-            return this.resolve(source, path.join(materialDir, 'package.json'), { ...options, skipSelf: true });
-          },
+  ...(materialDir && { cacheDir: path.join(materialDir, '.vite') }),
+  resolve: {
+    alias: [
+      {
+        find: ONE_COPY,
+        replacement: '@mui/$1$2',
+        customResolver(source, importer, options) {
+          const from = materialDir && MATERIAL_CORE.test(source) ? materialDir : CLI_ROOT;
+          return this.resolve(source, path.join(from, 'package.json'), { ...options, skipSelf: true });
         },
-      ],
-      dedupe: ['react', 'react-dom', '@emotion/react', '@emotion/styled'],
-    },
-  }),
+      },
+    ],
+    dedupe: ['react', 'react-dom', '@emotion/react', '@emotion/styled'],
+  },
   // the docs' static files the demos reference (avatars, card images), shipped by sync-compositions
   publicDir: path.resolve(fileURLToPath(import.meta.url), '../../data/material/public'),
   optimizeDeps: {
@@ -73,7 +80,7 @@ export default {
       // /@fs/ + raw-file serves: package root, the host project and its workspace root (peer deps and the
       // font packages --font names live there; pnpm keeps them in the workspace root's store), and the --theme dir
       allow: [
-        path.resolve(fileURLToPath(import.meta.url), '../..'),
+        CLI_ROOT,
         ...(process.env.MUI_CLI_HOST_ROOT ? [process.env.MUI_CLI_HOST_ROOT, searchForWorkspaceRoot(process.env.MUI_CLI_HOST_ROOT)] : []),
         ...(process.env.MUI_CLI_THEME_DIR ? process.env.MUI_CLI_THEME_DIR.split(path.delimiter) : []),
         ...(materialDir ? [materialDir] : []),

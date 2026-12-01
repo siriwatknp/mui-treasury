@@ -21,3 +21,5 @@ mui annotate DataGrid --slot cell --aspects padding,height --theme ./src/theme.t
 If `annotate` reports a label collision, pin that label with `--routes <file>` (JSON keyed by aspect, e.g. `{"padding-block": {"gutter": "right", "shift": 20}}`) and re-run.
 
 Testing a Material UI PR or another release: `--pkg-version` renders with that build instead of the project's, e.g. `mui annotate Button --pkg-version https://pkg.pr.new/mui/material-ui/@mui/material@<commit>` (pinned link) or `--pkg-version 9.3.0`. Run it once per version and compare the PNGs, which are named `…@<version>.png`. The first use installs the build (~5s); after that it's cached.
+
+A component the PR adds (one `mui component` doesn't list, e.g. Menu2) needs a demo that renders it: pass the PR's docs demo link, pinned to the commit, with `--demo`, e.g. `mui annotate Menu2Item --demo https://github.com/mui/material-ui/blob/<commit>/docs/data/material/components/menu2/demos/basic/BasicMenu2.tsx`. The link also picks that commit's PR build, and a closed menu is opened by clicking its trigger. `--demo` also takes a local `.tsx` file, to annotate a component inside your own composition.
