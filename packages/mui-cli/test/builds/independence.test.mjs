@@ -48,12 +48,38 @@ test('1. two runs on different builds, started together, each get their own buil
   assert.deepEqual(materialOf(await Promise.all([annotateButton(release), annotateButton(pr)])), [release.material, pr.material]);
 });
 
-test('2. a run on build B leaves the server of build A running', { todo: 'step 1 (independence): asking for another version stops the previous one' }, async () => {
+test('2. a run on build B leaves the server of build A running', async () => {
   mui(cwd, ['server', 'stop']);
   assert.equal((await annotateButton(release, { inProcess: false })).status, 0);
   const pid = serverPidOf(release);
   assert.ok(pid, 'build A has a server');
   assert.equal((await annotateButton(pr, { inProcess: false })).status, 0);
+  assert.equal(alive(pid), true);
+});
+
+test('2. a run that needs another theme folder leaves the first server running', async () => {
+  mui(cwd, ['server', 'stop']);
+  const themes = ['a', 'b'].map((name) => {
+    const dir = path.join(cwd, `theme-${name}`);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'theme.mjs'), 'export default {};\n');
+    return dir;
+  });
+  const withTheme = (dir) => muiAsync(cwd, ['--json', 'annotate', 'Button', '--theme', path.join(dir, 'theme.mjs')], { inProcess: false });
+  assert.equal((await withTheme(themes[0])).status, 0);
+  const pid = projectServers(cwd).find((lock) => lock.themeDirs.includes(themes[0]))?.pid;
+  assert.ok(pid, 'the first theme folder has a server');
+  assert.equal((await withTheme(themes[1])).status, 0);
+  assert.equal(alive(pid), true);
+});
+
+test('2. a run past the server cap renders in its own process and stops no server', async () => {
+  mui(cwd, ['server', 'stop']);
+  assert.equal((await annotateButton(release, { inProcess: false })).status, 0);
+  const pid = serverPidOf(release);
+  const capped = await muiAsync(cwd, ['--json', 'annotate', 'Button', ...pr.args], { inProcess: false, env: { MUI_CLI_SERVER_CAP: '0' } });
+  assert.equal(capped.data?.renderedWith.material, pr.material);
+  assert.match(capped.stderr, /rendering in-process/);
   assert.equal(alive(pid), true);
 });
 

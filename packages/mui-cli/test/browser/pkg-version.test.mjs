@@ -3,12 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { materialCacheRoot } from '../../src/lib/pkgVersion.mjs';
-import { label, mui as run, project as makeProject, projectServers } from '../helpers/cli.mjs';
+import { label, mui as run, project as makeProject } from '../helpers/cli.mjs';
 
 const project = makeProject('pkg-version');
 const cache = path.join(project, 'cache');
 const mui = (...args) => run(project, args, { cache });
-const muiWithServer = (...args) => run(project, args, { cache, inProcess: false });
 const verticalPadding = (r) => label(r.data, 'band', 'y', 'padding');
 
 after(() => {
@@ -30,14 +29,4 @@ test('--pkg-version renders with that install of Material UI, not the project on
 
   assert.equal(verticalPadding(mui('--json', 'annotate', 'Button', '--pkg-version', '9.3.0')), '21px');
   assert.equal(verticalPadding(mui('--json', 'annotate', 'Button')), '6px');
-});
-
-test('asking for another version stops the previous version server', () => {
-  assert.equal(muiWithServer('annotate', 'Button', '--pkg-version', '9.3.0').status, 0);
-  const switched = muiWithServer('annotate', 'Button', '--pkg-version', '9.2.0');
-  assert.equal(switched.status, 0, switched.out);
-  assert.deepEqual(
-    projectServers(project).filter((lock) => lock.materialDir).map((lock) => path.basename(lock.materialDir)),
-    ['9.2.0'],
-  );
 });
