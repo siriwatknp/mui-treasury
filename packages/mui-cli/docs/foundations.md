@@ -1,0 +1,59 @@
+# Foundations: test every build kind before building on it
+
+The architecture work happens in six steps: run independence, scene measurement, `--build`, style records per build, checkout builds, and moving MUI class names out of the engine. Before step 1 starts, one test suite has to show what the core does on every kind of build. Each step then turns some of its checks from failing to passing, and no change may turn a passing check red on any build.
+
+The decisions behind this plan are in [docs/adr](./adr). The terms are in [GLOSSARY.md](../GLOSSARY.md).
+
+## The build matrix
+
+One test helper prepares a build of each kind once and caches it in the test cache folder. Every check below runs once per build.
+
+| Build kind | Fixture | Needs | Available today |
+| --- | --- | --- | --- |
+| CLI's own copy | the `@mui/material` the CLI is installed with | nothing | yes |
+| Release version | `9.3.0`, installed from npm | network on first run | yes, through `--pkg-version` |
+| PR build | `https://pkg.pr.new/mui/material-ui/@mui/material@4a3b079`, a v10 alpha that adds Menu2 | network on first run | yes, through `--pkg-version` |
+| Project | a temporary project with `@mui/material@9.3.0` installed | network on first run | no, renders use the CLI's copy |
+| material-ui checkout | a material-ui clone at tag `v9.4.0` with its dependencies installed | a clone path in `MUI_CLI_CHECKOUT_MATERIAL` | no |
+| mui-x checkout | a mui-x clone at tag `v9.14.0` with its dependencies installed | a clone path in `MUI_CLI_CHECKOUT_X` | no |
+
+The `vendor/` copies cannot stand in for checkouts. They are sparse and have no installed dependencies.
+
+A check for a build kind that does not exist yet is written now and marked as a known gap with `test.todo`. That way the matrix always shows what is missing, and the step that adds the kind turns its checks on.
+
+## Checks every build must pass
+
+1. **The run names the build it rendered.** The output and `--json` carry the build's kind and version, and the page reports the path and version of the `@mui/material` it actually loaded. The two must agree.
+2. **One copy of each library.** The page has exactly one React, one Emotion and one `@mui/material`. A theme override reaches the component: a `MuiButton` padding override is measured as given.
+3. **Slots are found on the live page.** Button's root is measured. Chip's delete icon is found when `onDelete` is set.
+4. **The scene is framed.** A popup that lands at the left edge of the page, such as a Menu with no anchor, gives a picture with every label inside it and a margin around it. A label that sits on a neighbouring menu item is reported as a collision.
+5. **The style record matches the build.** Recording the build lists its components and slots. The PR build's record includes `MuiMenu2Item`, and the shipped release's record does not.
+6. **A component the recipes don't know.** On the PR build, `annotate Menu2Item --demo <BasicMenu2.tsx>` passes, and without `--demo` it fails with a message that asks for one.
+7. **A stale recipe fails loudly.** When a shipped recipe does not render on a build, the run fails with a message naming the recipe and asking for `--demo`.
+
+## Independence checks
+
+These follow [ADR 0002](./adr/0002-runs-never-affect-each-other.md) and run on two builds at once.
+
+1. Two runs on different builds, started together, both finish with their own build's results.
+2. A run on build B never stops the server of a run on build A, including while A is rendering.
+3. Two cold runs of the same uninstalled build install it once, and both use that install.
+4. Two runs with `MUI_CLI_NO_SERVER=1` in parallel do not share a Vite cache folder.
+5. A run writes nothing into the CLI's install folder or into a checkout. The test compares the file list before and after, and checks that `git status` in a checkout is clean.
+
+## Where the suite runs
+
+- A new `pnpm test:builds` script runs the CLI-copy checks on every change, with no network.
+- The release, PR build and project checks run when their fixtures are cached. They download once per machine.
+- Checkout checks run when `MUI_CLI_CHECKOUT_MATERIAL` or `MUI_CLI_CHECKOUT_X` points at a clone, and are skipped otherwise.
+- A nightly CI job clones both repos at their pinned tags, installs them and runs the whole matrix.
+
+## Order
+
+0. Write this suite. Expect failures exactly where the table says "no" and where checks 4, 6 and 7 or the independence checks describe today's known bugs.
+1. Run independence. This turns the independence checks green.
+2. Scene measurement. This turns check 4 green on every build.
+3. `--build`, including project builds. This turns check 1 green and the project row on.
+4. Style records per build. This turns check 5 green.
+5. Checkout builds. This turns on both checkout rows.
+6. Moving MUI class names out of the engine. All checks stay green on every build.
