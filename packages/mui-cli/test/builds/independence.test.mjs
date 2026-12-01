@@ -96,7 +96,6 @@ test('4. two in-process runs in parallel on a cold Vite cache both finish', asyn
 });
 
 test('5. a run with a cold user cache writes nothing into the CLI install', async () => {
-  fs.rmSync(path.join(CLI_ROOT, 'harness/_renders'), { recursive: true, force: true });
   const before = installSnapshot();
   assert.equal((await annotateButton(buildOf('cli'), { cache: path.join(cwd, 'cold-user-cache') })).status, 0);
   assert.deepEqual(installSnapshot(), before);
