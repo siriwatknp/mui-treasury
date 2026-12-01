@@ -24,7 +24,7 @@ test('--pkg-version renders with that install of Material UI, not the project on
   const installed = path.join(materialCacheRoot({ XDG_CACHE_HOME: cache }), '9.3.0');
   const button = path.join(installed, 'node_modules/@mui/material/Button/Button.mjs');
   fs.writeFileSync(button, fs.readFileSync(button, 'utf8').replace("padding: '6px 8px'", "padding: '21px 8px'"));
-  fs.rmSync(path.join(installed, '.vite'), { recursive: true, force: true });
+  fs.rmSync(path.join(cache, 'mui-cli/vite'), { recursive: true, force: true });
   mui('server', 'stop');
 
   assert.equal(verticalPadding(mui('--json', 'annotate', 'Button', '--pkg-version', '9.3.0')), '21px');

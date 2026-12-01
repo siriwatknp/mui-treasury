@@ -9,8 +9,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildKey } from './cache.mjs';
 import { HARNESS_DIR as HARNESS, bootEngine, helpersFor, runOn } from './renderEngine.mjs';
-import { xStyledProducts } from './xStyled.mjs';
 
 /** The harness (Vite root) dir — demo modules must live here so plugin-react transforms their JSX. */
 export const HARNESS_DIR = HARNESS;
@@ -20,18 +20,7 @@ const SERVER_ENTRY = path.join(PKG_ROOT, 'src/lib/renderServer.mjs');
 const IDLE_MS = Number(process.env.MUI_CLI_SERVER_IDLE_MS ?? 5 * 60 * 1000);
 const SERVER_CAP = Number(process.env.MUI_CLI_SERVER_CAP ?? 4);
 
-// the server's own code, the harness it serves, and what decides Vite's up-front bundle (a later re-bundle splits the
-// theme context): an edit to any of them (development, a data sync) starts a fresh server
-const SERVER_CODE = ['src/lib/renderServer.mjs', 'src/lib/renderEngine.mjs', 'src/lib/cache.mjs', 'src/lib/renders.mjs', 'src/lib/xFixtures.mjs', 'src/lib/xStyled.mjs', 'harness/capture-main.jsx', 'harness/annotations.jsx', 'harness/vite.config.mjs', 'data/material/renders.json', 'data/material/graph.json'];
-const serverCode = () => [...SERVER_CODE, ...xStyledProducts().flatMap((p) => [`data/x/${p}/renders.json`, `data/x/${p}/graph.json`])];
-
 const hash = (text) => crypto.createHash('sha1').update(text).digest('hex').slice(0, 12);
-
-function buildKey(hostRoot, materialDir = null) {
-  const version = JSON.parse(fs.readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8')).version;
-  const code = serverCode().map((f) => fs.statSync(path.join(PKG_ROOT, f)).mtimeMs).join(',');
-  return hash(`${fs.realpathSync(PKG_ROOT)}|${version}|${hostRoot}|${materialDir ?? ''}|${code}`);
-}
 
 const LOCK_DIR = path.join(os.tmpdir(), 'mui-cli');
 const lockPath = (key) => path.join(LOCK_DIR, `render-${key}.json`);
@@ -86,9 +75,9 @@ async function ensureServer(hostRoot, wanted, materialDir = null) {
       return { port: lock.port, warm: true };
     }
   }
-  const live = (await Promise.all(allLocks().map((lock) => readLiveLock(lock.key)))).filter(Boolean);
+  const live = (await Promise.all(projectLocks(hostRoot).map((lock) => readLiveLock(lock.key)))).filter(Boolean);
   if (live.length >= SERVER_CAP) {
-    throw new Error(`${live.length} render servers are running, the cap is ${SERVER_CAP} (MUI_CLI_SERVER_CAP)`);
+    throw new Error(`${live.length} render servers are running for this project, the cap is ${SERVER_CAP} (MUI_CLI_SERVER_CAP)`);
   }
   const themeDirs = [...new Set(wanted)].sort();
   const key = hash(`${build}|${themeDirs.join(path.delimiter)}`);

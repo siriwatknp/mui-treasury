@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { demosDir, rendersDir } from './cache.mjs';
+import { buildKey, demosDir, rendersDir, viteCacheFor } from './cache.mjs';
 
 export const HARNESS_DIR = path.resolve(fileURLToPath(import.meta.url), '../../../harness');
 
@@ -220,18 +220,22 @@ export async function bootEngine({ hostRoot, themeDirs = [], materialDir = null 
   process.env.MUI_CLI_MATERIAL_DIR = materialDir ?? '';
   process.env.MUI_CLI_RENDERS_DIR = rendersDir();
   process.env.MUI_CLI_DEMOS_DIR = demosDir();
-  const vite = await createServer({
-    root: HARNESS_DIR,
-    configFile: path.join(HARNESS_DIR, 'vite.config.mjs'),
-    logLevel: 'silent',
-    server: { host: '127.0.0.1', port: 0, strictPort: false },
-  });
+  const viteCache = viteCacheFor(buildKey(hostRoot, materialDir));
+  process.env.MUI_CLI_VITE_CACHE = viteCache.dir;
+  let vite;
   let browser;
   try {
+    vite = await createServer({
+      root: HARNESS_DIR,
+      configFile: path.join(HARNESS_DIR, 'vite.config.mjs'),
+      logLevel: 'silent',
+      server: { host: '127.0.0.1', port: 0, strictPort: false },
+    });
     await vite.listen();
     browser = await chromium.launch({ channel: 'chrome', headless: true });
   } catch (err) {
-    await vite.close().catch(() => {});
+    await vite?.close().catch(() => {});
+    viteCache.release();
     throw err;
   }
   const port = vite.httpServer.address().port;
@@ -330,6 +334,7 @@ export async function bootEngine({ hostRoot, themeDirs = [], materialDir = null 
   async function close() {
     await browser.close().catch(() => {});
     await vite.close().catch(() => {});
+    viteCache.release();
   }
 
   return { port, themeDirs, acquire, release, close, ready };

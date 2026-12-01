@@ -71,7 +71,7 @@ export default {
       },
     },
   ],
-  ...(materialDir && { cacheDir: path.join(materialDir, '.vite') }),
+  cacheDir: process.env.MUI_CLI_VITE_CACHE,
   resolve: {
     alias: [
       {
@@ -100,6 +100,7 @@ export default {
       allow: [
         CLI_ROOT,
         rendersDir,
+        process.env.MUI_CLI_VITE_CACHE,
         ...(process.env.MUI_CLI_HOST_ROOT ? [process.env.MUI_CLI_HOST_ROOT, searchForWorkspaceRoot(process.env.MUI_CLI_HOST_ROOT)] : []),
         ...(process.env.MUI_CLI_THEME_DIR ? process.env.MUI_CLI_THEME_DIR.split(path.delimiter) : []),
         ...(materialDir ? [materialDir] : []),
