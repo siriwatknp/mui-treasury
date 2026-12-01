@@ -3,3 +3,4 @@ vendor/
 *.tgz
 _demos-*/
 spike/out/
+harness/_renders/
