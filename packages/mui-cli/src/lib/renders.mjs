@@ -23,7 +23,7 @@ export const reachOf = (state) =>
 /** The states a row's selector depends on: `.Mui-disabled` → disabled, `:hover` → :hover. */
 export function statesOf(row) {
   const sel = (row.selector ?? []).join(' ');
-  return [...new Set([...[...sel.matchAll(/\.Mui-(\w+)/g)].map((m) => m[1]), ...[...sel.matchAll(/:(hover|active|focus-visible|focus)\b/g)].map((m) => `:${m[1]}`)])];
+  return [...new Set([...[...sel.matchAll(new RegExp(`\\.${facts().stateClassPrefix}(\\w+)`, 'g'))].map((m) => m[1]), ...[...sel.matchAll(/:(hover|active|focus-visible|focus)\b/g)].map((m) => `:${m[1]}`)])];
 }
 
 /** The slot a row's pointer state is on: a nested slot named before `&:hover` / `&:active` (`& .MuiChip-deleteIcon &:hover`), else the row's own. */
@@ -155,8 +155,9 @@ const TRIGGERS = '[aria-haspopup]:not([aria-haspopup="false"]), [aria-expanded="
 export function interactionSteps(component, interaction = []) {
   return interaction.flatMap((name) => {
     const [kind, nth] = name.split(':');
-    if (facts().interactions[kind]) {
-      return facts().interactions[kind];
+    const recorded = facts().interactions[kind];
+    if (recorded) {
+      return recorded;
     }
     if (kind === 'popup') {
       return { click: `#mount :is(${TRIGGERS})` };

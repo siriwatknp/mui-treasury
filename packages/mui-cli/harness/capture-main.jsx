@@ -35,14 +35,18 @@ import { Annotate, resolveClaims } from './annotations.jsx';
 import facts from '../data/material/facts.json';
 
 const { content: CONTENT, ripple: RIPPLE } = facts;
-const ROOT_CLASS = new RegExp(`^${facts.classPrefix}\\w+-root$`);
-const COMPONENT_CLASS = new RegExp(`^${facts.classPrefix}([A-Z][A-Za-z]*)-`);
+const PREFIX = facts.classPrefix;
+const ROOT_CLASS = new RegExp(`^${PREFIX}\\w+-root$`);
+const COMPONENT_CLASS = new RegExp(`^${PREFIX}([A-Z][A-Za-z]*)-`);
 const RIPPLE_ROOT_CLASS = RIPPLE.root.slice(1);
 
-const withEngineDefaults = (components = {}) => ({
-  ...components,
-  ...Object.fromEntries(Object.entries(facts.themeDefaults).map(([key, { defaultProps }]) => [key, { ...components[key], defaultProps: { ...defaultProps, ...components[key]?.defaultProps } }])),
-});
+const withEngineDefaults = (components = {}) => {
+  const merged = { ...components };
+  for (const [key, { defaultProps }] of Object.entries(facts.themeDefaults)) {
+    merged[key] = { ...components[key], defaultProps: { ...defaultProps, ...components[key]?.defaultProps } };
+  }
+  return merged;
+};
 
 const parsePropsKey = (key) => {
   if (!key || key === 'base') {
@@ -737,9 +741,9 @@ function markedElements() {
       if (!cls.startsWith('css-')) {
         continue;
       }
-      for (const label of cls.slice(cls.indexOf('-', 4) + 1).split(/-(?=Mui[A-Z])/)) {
+      for (const label of cls.slice(cls.indexOf('-', 4) + 1).split(new RegExp(`-(?=${PREFIX}[A-Z])`))) {
         const [name, slot] = label.split('-');
-        if (name?.startsWith('Mui') && slot) {
+        if (name?.startsWith(PREFIX) && slot) {
           const key = `${name}|${slot}`;
           labels.set(key, [...(labels.get(key) ?? []), { el, index: markName === name ? Number(markIndex) : -1 }]);
         }
@@ -1283,11 +1287,11 @@ async function gateCount(cfg) {
 
 /** The Mui components on the page now (a popup's items too): what a case's result depends on, for the result cache. */
 function noteRendered() {
-  for (const el of document.querySelectorAll('[class*="Mui"]')) {
+  for (const el of document.querySelectorAll(`[class*="${PREFIX}"]`)) {
     for (const c of el.classList) {
       const name = COMPONENT_CLASS.exec(c)?.[1];
       if (name) {
-        window.__gate.rendered.add(`Mui${name}`);
+        window.__gate.rendered.add(`${PREFIX}${name}`);
       }
     }
   }
@@ -1296,7 +1300,7 @@ function noteRendered() {
 const gateInstances = (name) => [...document.querySelectorAll(`.${name}-root`)].filter((el) => !el.parentElement.closest(`.${name}-root`));
 const DISABLED = `.${facts.stateClassPrefix}disabled, :disabled`;
 const disabledIn = (el) => el.matches(DISABLED) || Boolean(el.querySelector(DISABLED));
-const muiName = (el) => [...el.classList].find((c) => c.startsWith('Mui')) ?? el.tagName.toLowerCase();
+const muiName = (el) => [...el.classList].find((c) => c.startsWith(PREFIX)) ?? el.tagName.toLowerCase();
 const focusLook = (el) => ['', '::before', '::after'].map((p) => { const cs = getComputedStyle(el, p || null); return FOCUS_PROPS.map((k) => cs.getPropertyValue(k)).join('|'); }).join('#');
 
 /** Is `el` (inside `instance`) the component's own part — not content another component brought (a Card's buttons, a Dialog's actions)? Components wrapping the control itself (Autocomplete's TextField) are its own. */

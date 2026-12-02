@@ -57,7 +57,7 @@ const ANNOTATION_CSS = `
 export const slotLabel = (annotation) =>
   annotation.label ??
   annotation.on
-    .replace(/^\.Mui/, '')
+    .replace(`.${facts.classPrefix}`, '')
     .replace(/-root$/, '')
     .replace(/-/g, ' ');
 
