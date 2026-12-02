@@ -127,3 +127,18 @@ test('verify cache: a run that only read a case never writes its old copy over a
   const next = await openCache({ hostRoot: p.dir, themeFile: p.theme });
   assert.ok(fs.existsSync(next.lookup(CASES.chip, () => true)?.shot ?? ''));
 });
+
+test('verify cache: a theme change that drops the saved results also drops their screenshots', async () => {
+  const p = project();
+  const shots = [];
+  for (const color of ['#111111', '#222222']) {
+    p.write('palette.ts', `export const palette = { primary: { main: '${color}' } };\n`);
+    const cache = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+    const shot = path.join(p.dir, `chip-${color.slice(1)}.png`);
+    fs.writeFileSync(shot, 'png');
+    cache.put({ ...resultOf(CASES.chip, RENDERED.chip), shot });
+    cache.save();
+    shots.push(cache.lookup(CASES.chip, () => true)?.shot);
+  }
+  assert.deepEqual(fs.readdirSync(path.dirname(shots[1])), [path.basename(shots[1])]);
+});

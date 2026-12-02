@@ -11,7 +11,7 @@ const LOCKFILES = ['pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'bun.lock
 const UNUSED_DAYS = 7;
 const HOST = os.hostname().replace(/[^\w-]/g, '_');
 
-export const processAlive = (pid) => {
+const processAlive = (pid) => {
   try {
     process.kill(pid, 0);
     return true;

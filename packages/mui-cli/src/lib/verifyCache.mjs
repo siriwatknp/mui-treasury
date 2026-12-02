@@ -178,15 +178,15 @@ export async function openCache({ hostRoot = process.cwd(), themeFile, fonts = [
   const shots = path.join(dir, 'shots');
   const theme = themeFile ? await themeKeys(themeFile) : { globalKey: 'vanilla', componentKey: () => '-' };
   const env = sha(cliKey(), packagesKey(hostRoot), fontsKey(fonts), theme.globalKey);
-  const savedCases = () => {
+  const readDisk = () => {
     try {
-      const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-      return saved.env === env ? saved.cases : {};
+      return JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch {
-      return {};
+      return null;
     }
   };
-  const stored = savedCases();
+  const disk = readDisk();
+  const stored = disk?.env === env ? disk.cases : {};
   const fresh = {};
   const depsKey = (rendered) => sha(...rendered.map((n) => `${n}:${theme.componentKey(n)}`));
   return {
@@ -214,8 +214,19 @@ export async function openCache({ hostRoot = process.cwd(), themeFile, fonts = [
     },
     save() {
       try {
-        const saved = savedCases();
-        writeAtomic(file, JSON.stringify({ env, cases: { ...saved, ...fresh } }));
+        const now = readDisk();
+        const saved = now?.env === env ? now.cases : {};
+        const cases = { ...saved, ...fresh };
+        writeAtomic(file, JSON.stringify({ env, cases }));
+        if (now?.env !== env) {
+          const kept = new Set(Object.values(cases).map((e) => e.shot).filter(Boolean));
+          for (const f of fs.existsSync(shots) ? fs.readdirSync(shots) : []) {
+            if (!kept.has(path.join(shots, f))) {
+              fs.rmSync(path.join(shots, f), { force: true });
+            }
+          }
+          return;
+        }
         for (const [id, entry] of Object.entries(fresh)) {
           if (saved[id]?.shot && saved[id].shot !== entry.shot) {
             fs.rmSync(saved[id].shot, { force: true });

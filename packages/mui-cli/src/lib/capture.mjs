@@ -10,10 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildKey } from './cache.mjs';
-import { HARNESS_DIR as HARNESS, bootEngine, helpersFor, runOn } from './renderEngine.mjs';
-
-/** The harness (Vite root) dir — demo modules must live here so plugin-react transforms their JSX. */
-export const HARNESS_DIR = HARNESS;
+import { bootEngine, helpersFor, runOn } from './renderEngine.mjs';
 
 const PKG_ROOT = path.resolve(fileURLToPath(import.meta.url), '../../..');
 const SERVER_ENTRY = path.join(PKG_ROOT, 'src/lib/renderServer.mjs');
