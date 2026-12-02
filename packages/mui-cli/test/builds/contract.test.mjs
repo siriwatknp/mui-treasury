@@ -13,6 +13,11 @@ const ONTO_ITEMS = path.join(scratch, 'onto-items.json');
 fs.writeFileSync(THEME, `export default { components: { MuiButton: { styleOverrides: { root: { padding: '9px 21px' } } } } };\n`);
 fs.writeFileSync(ONTO_ITEMS, JSON.stringify({ 'padding-inline': { gutter: 'bottom', out: -3 } }));
 let shots = 0;
+const started = Date.now();
+const changedSince = (root) =>
+  fs
+    .readdirSync(root, { recursive: true })
+    .filter((file) => file !== '.git' && !file.startsWith('.git/') && fs.lstatSync(path.join(root, file)).mtimeMs > started);
 
 after(() => {
   folders.forEach((folder) => mui(folder, ['server', 'stop']));
@@ -152,6 +157,7 @@ for (const build of BUILDS) {
   if (build.checkout) {
     test(name('nothing is written into the checkout'), () => {
       assert.equal(execFileSync('git', ['-C', build.checkout, 'status', '--porcelain'], { encoding: 'utf8' }), '');
+      assert.deepEqual(changedSince(build.checkout), []);
     });
   }
 }
