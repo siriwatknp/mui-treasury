@@ -40,6 +40,10 @@ export async function run(program, name, options) {
   if (!name && (!options.all || !options.theme)) {
     throw new Error('name a component, or check every component your theme touches with `mui verify --all --theme <file>`');
   }
+  const target = name ? resolveToken(name) : null;
+  if (target?.kind === 'x') {
+    throw new Error(`${target.label} is MUI X — verify covers Material UI only for now${target.component ? ` (\`mui annotate ${target.label}\` and \`mui component ${target.label}\` work)` : ''}; \`mui demos ${target.product}\` lists its demos`);
+  }
   options.fonts = await (await import('../lib/fonts.mjs')).fontsForTheme(options.theme, options);
   const build = await (await import('../lib/styleRecord.mjs')).selectBuild({ flag: options.build });
   const capture = { themeFile: options.theme, fonts: options.fonts, build };
@@ -48,10 +52,6 @@ export async function run(program, name, options) {
     const { scopeOf } = await import('../lib/scope.mjs');
     const scope = await scopeOf({}, await loadThemeModule(path.resolve(options.theme)));
     return runAll(program, scope.components, options, capture, scope.why);
-  }
-  const target = resolveToken(name);
-  if (target?.kind === 'x') {
-    throw new Error(`${target.label} is MUI X — verify covers Material UI only for now${target.component ? ` (\`mui annotate ${target.label}\` and \`mui component ${target.label}\` work)` : ''}; \`mui demos ${target.product}\` lists its demos`);
   }
   const component = target?.component ?? `Mui${name}`;
   const { byComponent } = await loadSeams();

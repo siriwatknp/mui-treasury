@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { extract } from '../src/lib/styleRecord.mjs';
+import { extract, recordFiles } from '../src/lib/styleRecord.mjs';
 import { X_STYLED, xDataDir } from '../src/lib/xStyled.mjs';
 import { ROOT, installedVersion, readPins } from './lib/pins.mjs';
 
@@ -29,14 +29,9 @@ for (const product of products) {
 
   const dir = xDataDir(product);
   const out = path.join(dir, 'seams.json');
-  const previous = fs.existsSync(out) ? new Map(JSON.parse(fs.readFileSync(out, 'utf8')).rows.map((r) => [r.id, r])) : new Map();
-  for (const row of data.rows) {
-    const old = previous.get(row.id);
-    row.verified = old && JSON.stringify(old.value) === JSON.stringify(row.value) ? old.verified ?? null : null;
-  }
-  const { graph, components, ...seams } = data;
+  const files = recordFiles(data, fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')).rows : []);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(out, `${JSON.stringify(seams)}\n`);
-  fs.writeFileSync(path.join(dir, 'graph.json'), `${JSON.stringify({ $source: data.$source, components, graph }, null, 2)}\n`);
-  console.log(`sync-seams-x → data/x/${product}/seams.json (${pkg}@${data.$source.x}): ${data.rows.length} rows, ${components.join(', ')}`);
+  fs.writeFileSync(out, `${JSON.stringify(files.seams)}\n`);
+  fs.writeFileSync(path.join(dir, 'graph.json'), `${JSON.stringify(files.graph, null, 2)}\n`);
+  console.log(`sync-seams-x → data/x/${product}/seams.json (${pkg}@${data.$source.x}): ${data.rows.length} rows, ${data.components.join(', ')}`);
 }

@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cliMaterial, resolveBuild } from './build.mjs';
-import { cacheRoot, contentHash, publishDir, runTag } from './cache.mjs';
+import { contentHash, publishDir, recordsDir, runTag } from './cache.mjs';
 import { DATA_DIR } from './data.mjs';
 
 const EXTRACTOR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'record');
@@ -12,8 +12,14 @@ const PEERS = ['react', 'react-dom', '@emotion/react', '@emotion/styled'];
 
 const peerFolders = () => {
   const requireFromCli = createRequire(path.join(CLI_ROOT, 'package.json'));
-  const folderOf = (pkg) => path.resolve(path.dirname(requireFromCli.resolve(`${pkg}/package.json`)), pkg.split('/').map(() => '..').join('/'));
-  return [...new Set(PEERS.map(folderOf))].join(path.delimiter);
+  const folderOf = (pkg) => {
+    try {
+      return path.resolve(path.dirname(requireFromCli.resolve(`${pkg}/package.json`)), pkg.split('/').map(() => '..').join('/'));
+    } catch {
+      return null;
+    }
+  };
+  return [...new Set(PEERS.map(folderOf).filter(Boolean))].join(path.delimiter);
 };
 
 export async function extract(root, { product, stdio = 'pipe' } = {}) {
@@ -28,6 +34,12 @@ export async function extract(root, { product, stdio = 'pipe' } = {}) {
       maxBuffer: 16 * 1024 * 1024,
     });
     return JSON.parse(fs.readFileSync(out, 'utf8'));
+  } catch (err) {
+    const reason = String(err.stderr ?? '')
+      .split('\n')
+      .reverse()
+      .find((line) => /^\w*Error: /.test(line));
+    throw reason ? new Error(reason.replace(/^\w*Error: /, '')) : err;
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
   }
@@ -43,21 +55,21 @@ export function recordFiles(data, previous = []) {
   return { seams, graph: { $source: data.$source, components, graph } };
 }
 
-const extractorStamp = () =>
-  fs
-    .readdirSync(EXTRACTOR)
-    .sort()
-    .map((file) => `${file}:${fs.statSync(path.join(EXTRACTOR, file)).mtimeMs}`)
-    .join(',');
+const extractorCode = () =>
+  [...fs.readdirSync(EXTRACTOR).sort().map((file) => path.join(EXTRACTOR, file)), path.join(EXTRACTOR, '../xStyled.mjs'), path.join(CLI_ROOT, 'package.json')]
+    .map((file) => fs.readFileSync(file, 'utf8'))
+    .join('\0');
 
 export async function recordFor(build) {
   if (build.path === cliMaterial()) {
     return null;
   }
-  const stamp = `${build.path}|${build.version}|${fs.statSync(path.join(build.path, 'package.json')).mtimeMs}|${extractorStamp()}`;
-  const dir = path.join(cacheRoot(), 'records', contentHash(stamp));
+  const stamp = `${fs.realpathSync(CLI_ROOT)}|${build.path}|${build.version}|${fs.statSync(path.join(build.path, 'package.json')).mtimeMs}|${extractorCode()}`;
+  const dir = path.join(recordsDir(), contentHash(stamp));
   const complete = (folder) => fs.existsSync(path.join(folder, 'graph.json'));
   if (complete(dir)) {
+    const now = new Date();
+    fs.utimesSync(dir, now, now);
     return dir;
   }
   const { step } = await import('./progress.mjs');
@@ -76,6 +88,12 @@ export async function recordFor(build) {
 export async function selectBuild(options) {
   const build = await resolveBuild(options);
   const { useRecord } = await import('./seams.mjs');
-  useRecord(await recordFor(build));
+  try {
+    useRecord(await recordFor(build));
+  } catch (err) {
+    const { note } = await import('./progress.mjs');
+    note('⚠', `could not record the style record of @mui/material ${build.version} (${err.message.split('\n')[0]}) — reading the one this CLI ships instead`);
+    useRecord(null);
+  }
   return build;
 }

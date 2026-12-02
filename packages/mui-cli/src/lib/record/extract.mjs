@@ -127,7 +127,7 @@ const stylesProxy = new Proxy({}, { get: (_, key) => (typeof key === 'string' ? 
 // MUI X: a slot's theme key is the one its overridesResolver reads, which can differ from its styled name
 // (ChartsTooltip's Container reads styleOverrides.paper)
 const themeSlotOf = (rec) => {
-  if (x && rec.slot !== 'Root' && typeof rec.overridesResolver === 'function') {
+  if (x && !/^root$/i.test(rec.slot ?? '') && typeof rec.overridesResolver === 'function') {
     try {
       const read = rec.overridesResolver({ ownerState: new Proxy({}, { get: () => 'placeholder' }), theme: themes.plain }, stylesProxy);
       if (typeof read === 'string' && read.startsWith(MARK)) {

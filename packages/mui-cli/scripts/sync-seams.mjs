@@ -52,4 +52,4 @@ const kept = data.rows.filter((row) => row.verified).length;
 fs.writeFileSync(OUT, `${JSON.stringify(files.seams)}\n`);
 fs.writeFileSync(path.join(DATA_DIR, 'material/graph.json'), `${JSON.stringify(files.graph, null, 2)}\n`);
 console.log(`sync-seams → data/material/seams.json (@mui/material ${data.$source.mui}): ${data.rows.length} rows, ${kept} keep their render confirmation — run \`pnpm sync-renders\` to confirm the rest`);
-console.log(`  graph: ${Object.keys(graph).length} components → data/material/graph.json, consistent with every generated render`);
+console.log(`  graph: ${Object.keys(data.graph).length} components → data/material/graph.json, consistent with every generated render`);
