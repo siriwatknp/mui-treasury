@@ -956,7 +956,7 @@ function measureSnapshot(cfg) {
     if (component !== name && !parts.includes(component)) {
       continue;
     }
-    const slot = component === name ? slotName : `${component.replace(/^Mui/, '')}.${slotName}`;
+    const slot = component === name ? slotName : `${component.slice(PREFIX.length)}.${slotName}`;
     for (const { el, index } of list) {
       const cs = getComputedStyle(el);
       const keys = cfg.read[slot] ?? [];
