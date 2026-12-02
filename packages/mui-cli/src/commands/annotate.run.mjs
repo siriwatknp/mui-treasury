@@ -74,7 +74,7 @@ export async function run(program, name, options) {
   if (options.demo && options.props) {
     throw new Error('--props sets the generated render; with --demo, set the props in the demo file');
   }
-  const { step } = await import('../lib/progress.mjs');
+  const { step, note } = await import('../lib/progress.mjs');
   let demo = null;
   if (options.demo) {
     const { ensureDemo } = await import('../lib/demoSource.mjs');
@@ -95,6 +95,9 @@ export async function run(program, name, options) {
   const scheme = options.scheme === 'dark' ? 'dark' : 'light';
   const { resolveBuild } = await import('../lib/build.mjs');
   const build = await resolveBuild({ flag: options.build, demoLink: demo?.impliedBuild });
+  if (demo?.impliedBuild && options.build === undefined && build.kind !== 'pr') {
+    note('🔗', `the --demo link is pinned to a material-ui commit, but "mui-cli".build in package.json picks the ${build.kind} build: pass --build ${demo.impliedBuild} to render that commit's PR build`);
+  }
   const shot = path.resolve(options.shot ?? `annotate-${component.replace(/^Mui/, '')}${propsKey === 'base' ? '' : `-${propsKey.replace(/[=,]/g, '-')}`}${build.label ? `@${build.label}` : ''}.png`);
 
   const { withCapture } = await import('../lib/capture.mjs');

@@ -42,17 +42,36 @@ const materialIn = (from) => {
   }
 };
 
+const installedIn = (dir) => {
+  const material = path.join(dir, 'node_modules/@mui/material');
+  return fs.existsSync(path.join(material, 'package.json')) ? fs.realpathSync(material) : null;
+};
+
 const versionAt = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version;
 
 const loaded = (kind, dir) => ({ kind, version: versionAt(dir), path: dir });
 
 export const cliMaterial = () => materialIn(CLI_ROOT);
 
+const cliBuild = () => {
+  const own = cliMaterial();
+  if (!own) {
+    throw new Error('no @mui/material to render: install it in this project, or pass --build <version|pkg.pr.new link>');
+  }
+  return loaded('cli', own);
+};
+
 function setting(cwd) {
   for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
     const file = path.join(dir, 'package.json');
     if (fs.existsSync(file)) {
-      const value = JSON.parse(fs.readFileSync(file, 'utf8'))['mui-cli']?.build;
+      let manifest;
+      try {
+        manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+      } catch (err) {
+        throw new Error(`cannot read ${file}: ${err.message}`);
+      }
+      const value = manifest['mui-cli']?.build;
       return value === undefined ? null : parseBuild(value, `"mui-cli".build in ${file}`);
     }
     if (path.dirname(dir) === dir) {
@@ -63,7 +82,7 @@ function setting(cwd) {
 
 async function install({ spec, label, folder }) {
   const dir = path.join(materialCacheRoot(), folder);
-  const cached = materialIn(dir);
+  const cached = installedIn(dir);
   if (cached) {
     return cached;
   }
@@ -81,20 +100,20 @@ async function install({ spec, label, folder }) {
         .find((line) => line.startsWith('npm error') && !/^npm error code |complete log/.test(line));
       throw new Error(`could not install ${spec}: ${reason ? reason.replace(/^npm error (\w+ )?/, '') : err.message}`);
     });
-    if (!materialIn(temp)) {
+    if (!installedIn(temp)) {
       throw new Error(`could not install ${spec}: npm finished without @mui/material`);
     }
     try {
       fs.renameSync(temp, dir);
     } catch (err) {
-      if (!materialIn(dir)) {
+      if (!installedIn(dir)) {
         throw err;
       }
     }
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
   }
-  const installed = materialIn(dir);
+  const installed = installedIn(dir);
   installing.done(`@mui/material ${versionAt(installed)} installed`);
   return installed;
 }
@@ -105,7 +124,7 @@ export async function resolveBuild({ flag, cwd = process.cwd(), demoLink = null 
     return { ...loaded(chosen.kind, await install(chosen)), label: chosen.label };
   }
   if (chosen?.kind === 'cli') {
-    return loaded('cli', cliMaterial());
+    return cliBuild();
   }
   const project = materialIn(cwd);
   if (project) {
@@ -114,5 +133,5 @@ export async function resolveBuild({ flag, cwd = process.cwd(), demoLink = null 
   if (chosen?.kind === 'project') {
     throw new Error(`no @mui/material installed in ${path.resolve(cwd)}`);
   }
-  return loaded('cli', cliMaterial());
+  return cliBuild();
 }

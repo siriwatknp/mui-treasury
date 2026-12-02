@@ -18,11 +18,17 @@ function installedProject(version) {
   }
   fs.mkdirSync(BUILD_CACHE, { recursive: true });
   const temp = fs.mkdtempSync(`${dir}.installing-`);
-  fs.writeFileSync(path.join(temp, 'package.json'), JSON.stringify({ private: true, dependencies: { '@mui/material': version } }));
-  execFileSync('npm', ['install', '--ignore-scripts', '--legacy-peer-deps', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: temp, stdio: 'ignore' });
   try {
-    fs.renameSync(temp, dir);
-  } catch {
+    fs.writeFileSync(path.join(temp, 'package.json'), JSON.stringify({ private: true, dependencies: { '@mui/material': version } }));
+    execFileSync('npm', ['install', '--ignore-scripts', '--legacy-peer-deps', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: temp, stdio: 'inherit', shell: process.platform === 'win32' });
+    try {
+      fs.renameSync(temp, dir);
+    } catch (err) {
+      if (!fs.existsSync(path.join(dir, 'node_modules/@mui/material/package.json'))) {
+        throw err;
+      }
+    }
+  } finally {
     fs.rmSync(temp, { recursive: true, force: true });
   }
   return dir;

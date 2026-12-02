@@ -53,9 +53,7 @@ test('outside a project the build is the CLI copy, inside one it is the project 
   assert.deepEqual(await resolveBuild({ cwd: path.join(project, 'src') }), { kind: 'project', version: '9.0.0', path: path.join(project, 'node_modules/@mui/material') });
 });
 
-test('the flag beats the package.json setting, which beats a pinned demo link, which beats the project', async (t) => {
-  const xdg = folder('xdg');
-  writeJson(path.join(materialCacheRoot({ XDG_CACHE_HOME: xdg }), 'pr-4a3b079/node_modules/@mui/material/package.json'), { name: '@mui/material', version: '10.0.0-alpha.0' });
+const cacheAt = (t, xdg) => {
   const before = process.env.XDG_CACHE_HOME;
   process.env.XDG_CACHE_HOME = xdg;
   t.after(() => {
@@ -65,6 +63,12 @@ test('the flag beats the package.json setting, which beats a pinned demo link, w
       process.env.XDG_CACHE_HOME = before;
     }
   });
+};
+
+test('the flag beats the package.json setting, which beats a pinned demo link, which beats the project', async (t) => {
+  const xdg = folder('xdg');
+  writeJson(path.join(materialCacheRoot({ XDG_CACHE_HOME: xdg }), 'pr-4a3b079/node_modules/@mui/material/package.json'), { name: '@mui/material', version: '10.0.0-alpha.0' });
+  cacheAt(t, xdg);
 
   const plain = projectWith('9.0.0');
   assert.equal((await resolveBuild({ cwd: plain, demoLink: PR_LINK })).kind, 'pr');
@@ -78,4 +82,13 @@ test('a build that cannot be found or read names where it came from', async () =
   await assert.rejects(resolveBuild({ cwd: empty, flag: 'project' }), new RegExp(`no @mui/material installed in ${empty}`));
   const bad = projectWith('9.0.0', 'latest');
   await assert.rejects(resolveBuild({ cwd: bad }), new RegExp(`"mui-cli".build in ${path.join(bad, 'package.json')} takes project, cli`));
+  const broken = projectWith('9.0.0');
+  fs.writeFileSync(path.join(broken, 'package.json'), '{ "private": true,');
+  await assert.rejects(resolveBuild({ cwd: broken }), new RegExp(`cannot read ${path.join(broken, 'package.json')}`));
+});
+
+test('a version build installs into its own folder, never reusing a copy found above the cache', async (t) => {
+  const project = projectWith('0.0.0-missing');
+  cacheAt(t, path.join(project, 'cache'));
+  await assert.rejects(resolveBuild({ cwd: folder('no-project'), flag: '0.0.0-missing' }), /could not install @mui\/material@0\.0\.0-missing/);
 });

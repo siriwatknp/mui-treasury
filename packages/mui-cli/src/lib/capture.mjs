@@ -127,7 +127,8 @@ async function noteBuild(build, note) {
   const { builtWith } = await import('./data.mjs');
   const built = builtWith().material;
   const majorMinor = (v) => v.split('.').slice(0, 2).join('.');
-  const drift = majorMinor(build.version) === majorMinor(built) ? '' : ` — data built with ${built}: parts changed since may be missing labels or fail to render`;
+  const doctor = build.kind === 'project' ? ' — `mui doctor` for details' : '';
+  const drift = majorMinor(build.version) === majorMinor(built) ? '' : ` — data built with ${built}: parts changed since may be missing labels or fail to render${doctor}`;
   note(drift ? '⚠' : '📦', `build: ${build.kind} @mui/material ${build.version} (${build.path})${drift}`);
 }
 
