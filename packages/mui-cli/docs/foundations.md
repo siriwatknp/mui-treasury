@@ -26,7 +26,7 @@ A check for a build kind that does not exist yet is written now and marked as a 
 1. **The run names the build it rendered.** The page reports the version of the `@mui/material` it actually loaded, and it matches the build. From step 3 the output and `--json` also carry the build's kind and the path it loaded, which tells a project install apart from a release of the same version.
 2. **A theme override reaches the component.** A `MuiButton` padding override is measured as given, which fails when the page loads a second copy of the theme context. Counting the copies of React, Emotion and `@mui/material` on the page is not checked yet.
 3. **Slots are found on the live page.** Button's root is measured. Chip's delete icon is found when `onDelete` is set.
-4. **The scene is framed.** A popup that lands at the left edge of the page, such as a Menu with no anchor, gives a picture with every label inside it and a margin around it. A label that sits on a neighbouring menu item is reported as a collision.
+4. **The scene is framed.** A popup that lands at the left edge of the page, such as a Menu with no anchor, gives a picture with every label inside it and a blank margin around it. Labels go around the menu's other items, and a label pinned onto them with `--routes` is reported as a collision.
 5. **The style record matches the build.** The shipped record lists Button's slots and has no `MuiMenu2Item`. From step 4 the PR build's own record includes `MuiMenu2Item`.
 6. **A component the recipes don't know.** On the PR build, `annotate Menu2Item --demo <BasicMenu2.tsx>` passes, and without `--demo` it fails with a message that asks for one.
 7. **A stale recipe fails loudly.** When a shipped recipe does not render on a build, the run fails with a message naming the recipe and asking for `--demo`.
@@ -60,7 +60,7 @@ pnpm test:builds
 
 0. Write this suite. Expect failures exactly where the table says "no" and where checks 4, 6 and 7 or the independence checks describe today's known bugs.
 1. ~~Run independence. This turns the independence checks green.~~ ✅ Done
-2. Scene measurement. This turns check 4 green on every build.
+2. ~~Scene measurement. This turns check 4 green on every build.~~ ✅ Done
 3. `--build`, including project builds. This turns check 1 green and the project row on.
 4. Style records per build. This turns check 5 green.
 5. Checkout builds. This turns on both checkout rows.
