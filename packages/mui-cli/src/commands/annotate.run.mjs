@@ -94,7 +94,7 @@ export async function run(program, name, options) {
   const themeFile = options.theme ? path.resolve(options.theme) : undefined;
   const scheme = options.scheme === 'dark' ? 'dark' : 'light';
   const { resolveBuild } = await import('../lib/build.mjs');
-  const build = await resolveBuild({ flag: options.build, demoLink: demo?.impliedBuild, step });
+  const build = await resolveBuild({ flag: options.build, demoLink: demo?.impliedBuild });
   const shot = path.resolve(options.shot ?? `annotate-${component.replace(/^Mui/, '')}${propsKey === 'base' ? '' : `-${propsKey.replace(/[=,]/g, '-')}`}${build.label ? `@${build.label}` : ''}.png`);
 
   const { withCapture } = await import('../lib/capture.mjs');

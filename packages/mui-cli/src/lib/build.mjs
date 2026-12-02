@@ -61,13 +61,14 @@ function setting(cwd) {
   }
 }
 
-async function install({ spec, label, folder }, step) {
+async function install({ spec, label, folder }) {
   const dir = path.join(materialCacheRoot(), folder);
   const cached = materialIn(dir);
   if (cached) {
     return cached;
   }
-  const installing = step?.('📦', `installing @mui/material ${label}…`);
+  const { step } = await import('./progress.mjs');
+  const installing = step('📦', `installing @mui/material ${label}…`);
   fs.mkdirSync(path.dirname(dir), { recursive: true });
   const temp = fs.mkdtempSync(`${dir}.installing-`);
   try {
@@ -94,15 +95,15 @@ async function install({ spec, label, folder }, step) {
     fs.rmSync(temp, { recursive: true, force: true });
   }
   const installed = materialIn(dir);
-  installing?.done(`@mui/material ${versionAt(installed)} installed`);
+  installing.done(`@mui/material ${versionAt(installed)} installed`);
   return installed;
 }
 
 /** The build one run renders: --build, else the nearest package.json's "mui-cli".build, else a --demo link's PR build, else the project's install, else the CLI's own copy. */
-export async function resolveBuild({ flag, cwd = process.cwd(), demoLink = null, step } = {}) {
+export async function resolveBuild({ flag, cwd = process.cwd(), demoLink = null } = {}) {
   const chosen = flag !== undefined ? parseBuild(flag) : (setting(cwd) ?? (demoLink ? parseBuild(demoLink) : null));
   if (chosen?.kind === 'version' || chosen?.kind === 'pr') {
-    return { ...loaded(chosen.kind, await install(chosen, step)), label: chosen.label };
+    return { ...loaded(chosen.kind, await install(chosen)), label: chosen.label };
   }
   if (chosen?.kind === 'cli') {
     return loaded('cli', cliMaterial());

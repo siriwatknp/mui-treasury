@@ -131,7 +131,7 @@ export async function run(program, design, options) {
     fs.writeFileSync(themeFile, result.source);
   }
   const suffix = scheme === 'dark' ? '-dark' : '';
-  const build = await (await import('../lib/build.mjs')).resolveBuild({ flag: options.build, step: (await import('../lib/progress.mjs')).step });
+  const build = await (await import('../lib/build.mjs')).resolveBuild({ flag: options.build });
   const themeName = front.name ?? path.basename(design).replace(/\.[^.]+$/, '');
 
   if (options.tokens) {

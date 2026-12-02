@@ -35,7 +35,7 @@ export async function run(program, name, options) {
     throw new Error('--emit writes the cases --all checks: add --all');
   }
   options.fonts = await (await import('../lib/fonts.mjs')).fontsForTheme(options.theme, options);
-  options.rendered = await (await import('../lib/build.mjs')).resolveBuild({ flag: options.build, step: (await import('../lib/progress.mjs')).step });
+  options.capture = { themeFile: options.theme, fonts: options.fonts, build: await (await import('../lib/build.mjs')).resolveBuild({ flag: options.build }) };
   if (!name) {
     if (!options.all || !options.theme) {
       throw new Error('name a component, or check every component your theme touches with `mui verify --all --theme <file>`');
@@ -127,7 +127,7 @@ export async function run(program, name, options) {
       out.push({ ...c, ...result });
     }
     return out;
-  }, { themeFile: options.theme, fonts: options.fonts, build: options.rendered });
+  }, options.capture);
 
   for (const r of results) {
     r.elements = options.slot ? r.elements.filter((e) => e.slot === options.slot) : r.elements;
@@ -141,7 +141,7 @@ export async function run(program, name, options) {
   if (program.opts().json) {
     const element = ({ values, ...e }) => (options.values ? { ...e, values } : e);
     const asData = (r) => ({ props: r.props, states: r.states, ...(r.width ? { width: r.width } : {}), ...(r.pointer ? { pointer: r.pointer } : {}), render: { kind: r.render.kind, ...(r.render.demo ? { demo: r.render.demo } : {}) }, reached: r.reached, expectations: r.expectations, elements: r.elements.map(element), ...(r.error ? { error: r.error } : {}) });
-    jsonOut('verify', { component, build: options.rendered, touch: results[0].pointer === 'coarse', ...asData(results[0]), cases: results.map(asData) });
+    jsonOut('verify', { component, build: options.capture.build, touch: results[0].pointer === 'coarse', ...asData(results[0]), cases: results.map(asData) });
     return;
   }
   const short = component.replace(/^Mui/, '');
@@ -275,7 +275,7 @@ async function runAll(program, targets, options, why = null) {
   const results = [];
   const errors = [];
   // results kept from earlier runs, reused while nothing the case depends on changed
-  const cache = await (await import('../lib/verifyCache.mjs')).openCache({ themeFile: options.theme, fonts: options.fonts ?? [], build: options.rendered, reuse: !options.noCache });
+  const cache = await (await import('../lib/verifyCache.mjs')).openCache({ themeFile: options.theme, fonts: options.fonts ?? [], build: options.capture.build, reuse: !options.noCache });
   const needsShot = (c) => (r) => !r.skipped && ((c.sheet && (!why || c.kind === 'content')) || (Boolean(why) && r.failures.length > 0));
   const queue = [];
   for (const c of cases) {
@@ -314,9 +314,9 @@ async function runAll(program, targets, options, why = null) {
         }
       }
     }
-  }, { themeFile: options.theme, fonts: options.fonts, build: options.rendered });
+  }, options.capture);
   if (jobs > 1) {
-    await withCapture(async () => null, { themeFile: options.theme, fonts: options.fonts, build: options.rendered });
+    await withCapture(async () => null, options.capture);
   }
   await Promise.all(Array.from({ length: jobs }, worker));
   process.stderr.write(jobs ? '\n' : '');
@@ -325,7 +325,7 @@ async function runAll(program, targets, options, why = null) {
   if (rechecks.length) {
     await withCapture(
       (rawRun, rawHelpers) => setApartPlainFailures(rechecks, (c) => runCase((cfg) => rawRun({ ...cfg, themeFile: null }), rawHelpers, c, path.join(shotDir, 'plain')).catch(() => null)),
-      { themeFile: options.theme, fonts: options.fonts, build: options.rendered },
+      options.capture,
     );
   }
   timing?.print(performance.now() - started, jobs, cached);
@@ -335,7 +335,7 @@ async function runAll(program, targets, options, why = null) {
   const shot = onSheet.length ? path.resolve(options.shot ?? `verify-${name.replace(/^theme$/, 'theme')}.png`) : null;
   const title = `verify ${why ? '' : `${name} `}--all — ${options.theme ?? 'vanilla Material UI'}${why ? ` · ${why}` : ''}`;
   if (shot) {
-    await withCapture(async (runCapture, helpers) => helpers.renderSheet(sheetHtml(title, onSheet), shot), { themeFile: options.theme, fonts: options.fonts, build: options.rendered });
+    await withCapture(async (runCapture, helpers) => helpers.renderSheet(sheetHtml(title, onSheet), shot), options.capture);
   }
   fs.rmSync(shotDir, { recursive: true, force: true });
 
@@ -349,7 +349,7 @@ async function runAll(program, targets, options, why = null) {
   }
   const emitted = options.emit ? (await import('../lib/emit.mjs')).emitSpecs(options.emit, { results, errors, code, components: [...new Set([...components, ...cases.flatMap((c) => c.components ?? [c.component])])], assetsDir: options.emitAssets }) : null;
   if (program.opts().json) {
-    jsonOut('verify', { components, build: options.rendered, ...(why ? { scope: why } : { component: targets[0], family }), theme: options.theme ?? null, cases: results.length, cached, checks, failures, plain: results.flatMap((r) => (r.plain ?? []).map((f) => ({ component: r.case.component, case: r.case.label, kind: r.case.kind, ...f }))), skipped: results.filter((r) => r.skipped).map((r) => ({ component: r.case.component, case: r.case.label, reason: r.skipped, ...(r.covered ? { covered: true } : {}) })), errors: errors.map((e) => ({ component: e.case.component, case: e.case.label, error: e.error })), code, sheet: shot, emit: emitted });
+    jsonOut('verify', { components, build: options.capture.build, ...(why ? { scope: why } : { component: targets[0], family }), theme: options.theme ?? null, cases: results.length, cached, checks, failures, plain: results.flatMap((r) => (r.plain ?? []).map((f) => ({ component: r.case.component, case: r.case.label, kind: r.case.kind, ...f }))), skipped: results.filter((r) => r.skipped).map((r) => ({ component: r.case.component, case: r.case.label, reason: r.skipped, ...(r.covered ? { covered: true } : {}) })), errors: errors.map((e) => ({ component: e.case.component, case: e.case.label, error: e.error })), code, sheet: shot, emit: emitted });
     return;
   }
   console.log(`${title}${family.length ? ` · family: ${family.map(short).join(', ')}` : ''}\n`);

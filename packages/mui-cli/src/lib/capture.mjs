@@ -139,7 +139,7 @@ export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts =
   const { step, note } = await import('./progress.mjs');
   const { cliMaterial, resolveBuild } = await import('./build.mjs');
   const hostRoot = process.cwd();
-  const rendered = build ?? (await resolveBuild({ step }));
+  const rendered = build ?? (await resolveBuild());
   const materialDir = rendered.path === cliMaterial() ? null : rendered.path;
   await noteBuild(rendered, note);
   const themeDirs = [...new Set([themeFile, demoFile, ...otherThemeFiles, ...fonts.map((f) => f.file)].filter(Boolean).map((f) => path.dirname(path.resolve(f))))];
