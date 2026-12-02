@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATA_DIR } from './data.mjs';
+import { DATA_DIR, facts } from './data.mjs';
 import { contentHash, rendersDir, writeOnce } from './cache.mjs';
 import { missingPackages } from './packages.mjs';
 import { loadGraph } from './seams.mjs';
@@ -155,15 +155,8 @@ const TRIGGERS = '[aria-haspopup]:not([aria-haspopup="false"]), [aria-expanded="
 export function interactionSteps(component, interaction = []) {
   return interaction.flatMap((name) => {
     const [kind, nth] = name.split(':');
-    if (kind === 'edit-label') {
-      return [{ dblclick: '.MuiTreeItem-label' }, { settle: '.MuiTreeItem-labelInput' }];
-    }
-    if (kind === 'header-hover') {
-      return [{ hover: '.MuiDataGrid-columnHeader' }, { settle: '.MuiDataGrid-menuIconButton' }];
-    }
-    if (kind === 'column-menu') {
-      // the menu button shows only while its header is hovered; the menu mounts and grows in after the click
-      return [{ hover: '.MuiDataGrid-columnHeader' }, { settle: '.MuiDataGrid-menuIconButton' }, { click: '.MuiDataGrid-menuIconButton' }, { settle: '.MuiDataGrid-menuList' }];
+    if (facts().interactions[kind]) {
+      return facts().interactions[kind];
     }
     if (kind === 'popup') {
       return { click: `#mount :is(${TRIGGERS})` };

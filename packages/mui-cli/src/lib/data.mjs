@@ -10,6 +10,9 @@ export function builtWith(dataDir = DATA_DIR) {
   return JSON.parse(fs.readFileSync(path.join(dataDir, 'meta.json'), 'utf8')).builtWith ?? {};
 }
 
+let factsData;
+export const facts = () => (factsData ??= JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'material/facts.json'), 'utf8')));
+
 export async function loadData(lib, name, dataDir = DATA_DIR) {
   if (!LIBS.includes(lib)) {
     throw new Error(`unknown data library "${lib}" — expected one of: ${LIBS.join(', ')}`);

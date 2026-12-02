@@ -29,7 +29,8 @@ With `--theme`, `verify --all` renders each failing docs-demo case once more in 
 
 ## Rules
 
-- Data access goes through `src/lib/data.mjs` (`loadData(lib, name)`, `builtWith()`), with data under `data/material/` and `data/x/`.
+- Data access goes through `src/lib/data.mjs` (`loadData(lib, name)`, `builtWith()`, `facts()`), with data under `data/material/` and `data/x/`.
+- The engine (harness, render engine, interaction steps) uses generic web mechanisms: ARIA, the DOM and the CLI's own marks. Every Material UI fact it still needs (class names it reads, the theme defaults it adds, the color-scheme attribute, MUI X interaction steps) lives in `data/material/facts.json`, imported by the harness and read through `facts()` in Node.
 - No local machine paths in shipped code.
 - No code comments unless the why is non-obvious.
 

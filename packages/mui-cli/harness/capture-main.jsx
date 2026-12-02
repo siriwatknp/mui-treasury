@@ -32,6 +32,17 @@ import { ThemeProvider, createTheme } from '@mui/material/styles';
 import { version as materialVersion } from '@mui/material/version';
 import Typography from '@mui/material/Typography';
 import { Annotate, resolveClaims } from './annotations.jsx';
+import facts from '../data/material/facts.json';
+
+const { content: CONTENT, ripple: RIPPLE } = facts;
+const ROOT_CLASS = new RegExp(`^${facts.classPrefix}\\w+-root$`);
+const COMPONENT_CLASS = new RegExp(`^${facts.classPrefix}([A-Z][A-Za-z]*)-`);
+const RIPPLE_ROOT_CLASS = RIPPLE.root.slice(1);
+
+const withEngineDefaults = (components = {}) => ({
+  ...components,
+  ...Object.fromEntries(Object.entries(facts.themeDefaults).map(([key, { defaultProps }]) => [key, { ...components[key], defaultProps: { ...defaultProps, ...components[key]?.defaultProps } }])),
+});
 
 const parsePropsKey = (key) => {
   if (!key || key === 'base') {
@@ -121,10 +132,7 @@ const buildTheme = async (themeUrl) => {
   const themeOptions = themeUrl ? (await import(/* @vite-ignore */ themeUrl)).default : {};
   return createTheme({
     ...themeOptions,
-    components: {
-      ...themeOptions.components,
-      MuiButtonBase: { defaultProps: { disableRipple: true } },
-    },
+    components: withEngineDefaults(themeOptions.components),
   });
 };
 
@@ -219,7 +227,7 @@ function rgbToHex(v) {
 async function runShowcase(cfg) {
   const { title = 'Showcase', scheme, measurements = [], colors = [], states = [], renders: urls = {} } = cfg.showcase;
   if (scheme === 'dark') {
-    document.documentElement.setAttribute('data-mui-color-scheme', 'dark');
+    document.documentElement.setAttribute(facts.colorSchemeAttribute, 'dark');
   }
   const names = Object.keys(urls);
   const themeOptions = cfg.themeUrl ? (await import(/* @vite-ignore */ cfg.themeUrl)).default : {};
@@ -227,7 +235,7 @@ async function runShowcase(cfg) {
   for (const n of names) {
     components = withMarks(components, n, ['root'], []);
   }
-  const theme = createTheme({ ...themeOptions, components: { ...components, MuiButtonBase: { ...components.MuiButtonBase, defaultProps: { disableRipple: true, ...components.MuiButtonBase?.defaultProps } } } });
+  const theme = createTheme({ ...themeOptions, components: withEngineDefaults(components) });
   const renders = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await loadRender(urls[n])])));
   await ensureThemeFont(theme); // load the theme's font so the family renders faithfully
   const mount = document.getElementById('mount');
@@ -362,7 +370,7 @@ async function runShowcase(cfg) {
     await settleCommit(built.map((b) => b.stage));
     for (const b of built) {
       if (b.state === 'focusVisible') {
-        slotRootOf(b)?.classList.add('Mui-focusVisible');
+        slotRootOf(b)?.classList.add(`${facts.stateClassPrefix}focusVisible`);
       } else if (b.state === 'hover' || b.state === 'active') {
         // marked for the node driver to force the pseudo via CDP (real
         // mouse-over/press can only hit ONE element; a screenshot needs the
@@ -392,7 +400,7 @@ const remToPxNum = (v) => {
 async function runTokens(cfg) {
   const { title = 'Design tokens', scheme, typography = [], colors = [], radius = [], spacing = [], shadows = [] } = cfg.tokens;
   if (scheme === 'dark') {
-    document.documentElement.setAttribute('data-mui-color-scheme', 'dark');
+    document.documentElement.setAttribute(facts.colorSchemeAttribute, 'dark');
   }
   const theme = await buildTheme(cfg.themeUrl);
   const palette = (scheme === 'dark' && theme.colorSchemes?.dark?.palette) || theme.palette;
@@ -450,7 +458,7 @@ async function runTokens(cfg) {
     });
     await settleCommit(rows.map((r) => r.stage));
     for (const r of rows) {
-      const el = r.stage.querySelector('.MuiTypography-root') ?? r.stage.firstElementChild;
+      const el = r.stage.querySelector(CONTENT.typography) ?? r.stage.firstElementChild;
       const cs = el ? getComputedStyle(el) : null;
       const spec = theme.typography?.[r.variant] ?? {};
       const gotFs = cs ? round1(parseFloat(cs.fontSize)) : null;
@@ -689,7 +697,7 @@ async function runVerifySeams(cfg, probe) {
     };
     components[name] = { styleOverrides: Object.fromEntries([...new Set(rows.map((r) => r.slot))].map((slot) => [slot, record(slot)])) };
   }
-  const theme = createTheme({ components: { ...components, MuiButtonBase: { defaultProps: { disableRipple: true } } } });
+  const theme = createTheme({ components: withEngineDefaults(components) });
   const host = document.createElement('div');
   document.getElementById('mount').appendChild(host);
   const root = rootOf(host);
@@ -901,10 +909,7 @@ async function runSnapshot(cfg) {
   const user = themeOptions.components ?? {};
   const theme = createTheme({
     ...themeOptions,
-    components: {
-      ...mergeComponents(user, { [name]: { styleOverrides: marks } }),
-      MuiButtonBase: { ...user.MuiButtonBase, defaultProps: { disableRipple: true, ...user.MuiButtonBase?.defaultProps } },
-    },
+    components: withEngineDefaults(mergeComponents(user, { [name]: { styleOverrides: marks } })),
   });
   const host = document.createElement('div');
   document.getElementById('mount').appendChild(host);
@@ -963,7 +968,7 @@ function measureSnapshot(cfg) {
     }
   }
   const all = !elements.length ? [] : [...new Set([...found.map((f) => f.el), ...[...document.body.querySelectorAll('*')].filter((el) => getComputedStyle(el).getPropertyValue(MARK).startsWith(`${name}|`))])];
-  const reached = Object.fromEntries((cfg.states ?? []).map((st) => [st, all.some((el) => (st.startsWith(':') ? el.matches(st) || el.querySelector(st) : el.classList.contains(`Mui-${st}`) || el.querySelector(`.Mui-${st}`)) )]));
+  const reached = Object.fromEntries((cfg.states ?? []).map((st) => [st, all.some((el) => (st.startsWith(':') ? el.matches(st) || el.querySelector(st) : el.classList.contains(`${facts.stateClassPrefix}${st}`) || el.querySelector(`.${facts.stateClassPrefix}${st}`)) )]));
   // an expectation is normalised by the browser itself: the same property set on a scratch element, read back
   const scratch = document.createElement('div');
   host.appendChild(scratch);
@@ -1109,7 +1114,7 @@ async function runAnnotate(cfg, render) {
   }
   const themeOptions = cfg.themeUrl ? (await import(/* @vite-ignore */ cfg.themeUrl)).default : {};
   const components = withMarks({ ...themeOptions.components }, cfg.component, cfg.slots ?? ['root'], []);
-  const theme = createTheme({ ...themeOptions, components: { ...components, MuiButtonBase: { ...components.MuiButtonBase, defaultProps: { disableRipple: true, ...components.MuiButtonBase?.defaultProps } } } });
+  const theme = createTheme({ ...themeOptions, components: withEngineDefaults(components) });
   const background = scheme === 'dark' ? '#1a1a19' : '#ffffff';
   document.body.style.background = background;
   const stage = document.createElement('div');
@@ -1280,7 +1285,7 @@ async function gateCount(cfg) {
 function noteRendered() {
   for (const el of document.querySelectorAll('[class*="Mui"]')) {
     for (const c of el.classList) {
-      const name = /^Mui([A-Z][A-Za-z]*)-/.exec(c)?.[1];
+      const name = COMPONENT_CLASS.exec(c)?.[1];
       if (name) {
         window.__gate.rendered.add(`Mui${name}`);
       }
@@ -1289,7 +1294,8 @@ function noteRendered() {
 }
 
 const gateInstances = (name) => [...document.querySelectorAll(`.${name}-root`)].filter((el) => !el.parentElement.closest(`.${name}-root`));
-const disabledIn = (el) => el.matches('.Mui-disabled, :disabled') || Boolean(el.querySelector('.Mui-disabled, :disabled'));
+const DISABLED = `.${facts.stateClassPrefix}disabled, :disabled`;
+const disabledIn = (el) => el.matches(DISABLED) || Boolean(el.querySelector(DISABLED));
 const muiName = (el) => [...el.classList].find((c) => c.startsWith('Mui')) ?? el.tagName.toLowerCase();
 const focusLook = (el) => ['', '::before', '::after'].map((p) => { const cs = getComputedStyle(el, p || null); return FOCUS_PROPS.map((k) => cs.getPropertyValue(k)).join('|'); }).join('#');
 
@@ -1297,7 +1303,7 @@ const focusLook = (el) => ['', '::before', '::after'].map((p) => { const cs = ge
 function ownPart(el, instance, name, target = null) {
   for (let a = el; a && a !== instance; a = a.parentElement) {
     const classes = [...a.classList];
-    if (classes.some((c) => /^Mui\w+-root$/.test(c)) && !classes.some((c) => c.startsWith(`${name}-`) || c === 'MuiTouchRipple-root') && !(target && a.contains(target))) {
+    if (classes.some((c) => ROOT_CLASS.test(c)) && !classes.some((c) => c.startsWith(`${name}-`) || c === RIPPLE_ROOT_CLASS) && !(target && a.contains(target))) {
       return false;
     }
   }
@@ -1310,7 +1316,7 @@ function targetOf(instance, name) {
     return instance;
   }
   const mine = (el) => {
-    const owner = [...el.classList].some((c) => /^Mui\w+-root$/.test(c)) ? el : el.parentElement?.closest('[class*="-root"]');
+    const owner = [...el.classList].some((c) => ROOT_CLASS.test(c)) ? el : el.parentElement?.closest('[class*="-root"]');
     return [el, owner].some((x) => x && [...x.classList].some((c) => c.startsWith(`${name}-`)));
   };
   const candidates = [...instance.querySelectorAll(INTERACTIVE)].filter((el) => mine(el) && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0);
@@ -1361,7 +1367,7 @@ function paintedShapes(instance, target, name) {
       return [];
     }
     const cs = getComputedStyle(el);
-    if (cs.visibility === 'hidden' || Number(cs.opacity) === 0 || el.closest('.MuiTouchRipple-root')) {
+    if (cs.visibility === 'hidden' || Number(cs.opacity) === 0 || el.closest(RIPPLE.root)) {
       return [];
     }
     const bg = cs.backgroundColor;
@@ -1537,14 +1543,14 @@ async function gateRing(cfg) {
     if (!ownPart(el, instance, name, target) || (el === active && el.matches('input') && Number(getComputedStyle(el).opacity) === 0)) {
       continue;
     }
-    if (el.matches('.MuiTouchRipple-root')) {
-      if (el.querySelector('.MuiTouchRipple-ripplePulsate, .MuiTouchRipple-rippleVisible')) {
+    if (el.matches(RIPPLE.root)) {
+      if (el.querySelector(RIPPLE.active)) {
         const r = el.getBoundingClientRect();
         parts.push({ el, kind: 'focus ripple', ink: { left: r.left, top: r.top, right: r.right, bottom: r.bottom } });
       }
       continue;
     }
-    if (el.closest('.MuiTouchRipple-root') || rest.get(el) === undefined || rest.get(el) === focusLook(el)) {
+    if (el.closest(RIPPLE.root) || rest.get(el) === undefined || rest.get(el) === focusLook(el)) {
       continue;
     }
     const cs = getComputedStyle(el);
@@ -1592,9 +1598,9 @@ async function gateRing(cfg) {
   return { index, status: 'checked', ring: parts.map((p) => `${muiName(p.el)} ${p.kind}`), clipped };
 }
 
-const DECORATION = '.MuiInputAdornment-root, svg, button, [role=button], .MuiChip-root, .MuiAutocomplete-endAdornment';
+const DECORATION = [CONTENT.adornment, 'svg', 'button', '[role=button]', CONTENT.chip, CONTENT.endAdornment].join(', ');
 // where a user types or reads a chosen value — not the invisible inputs behind checkboxes, radios, sliders, ratings
-const TEXT_FIELD = 'textarea, input:is(:not([type]), [type=text], [type=search], [type=email], [type=password], [type=number], [type=tel], [type=url]), .MuiSelect-select';
+const TEXT_FIELD = 'textarea, input:is(:not([type]), [type=text], [type=search], [type=email], [type=password], [type=number], [type=tel], [type=url]), [role=combobox]';
 const shown = (r) => r.width > 0.5 && r.height > 0.5;
 const meets = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
 const outside = (inner, outer) => Math.max(outer.left - inner.left, outer.top - inner.top, inner.right - outer.right, inner.bottom - outer.bottom);
@@ -1647,7 +1653,7 @@ function textRects(el) {
     const decoration = node.parentElement.closest(DECORATION);
     const cs = getComputedStyle(node.parentElement);
     // glyph text inside an icon, text drawn invisible (a loading button's label), and a badge (drawn over its anchor on purpose) are not text that must stay clear
-    if (!node.textContent.replace(/\u200b/g, '').trim() || node.parentElement.closest('svg, .MuiBadge-badge') || (decoration && decoration !== el && el.contains(decoration)) || cs.visibility === 'hidden' || /rgba\([^)]*,\s*0\)$|transparent/.test(cs.color) || hiddenByOpacity(node.parentElement, el)) {
+    if (!node.textContent.replace(/\u200b/g, '').trim() || node.parentElement.closest(`svg, ${CONTENT.badge}`) || (decoration && decoration !== el && el.contains(decoration)) || cs.visibility === 'hidden' || /rgba\([^)]*,\s*0\)$|transparent/.test(cs.color) || hiddenByOpacity(node.parentElement, el)) {
       continue;
     }
     const range = document.createRange();
@@ -1672,7 +1678,7 @@ async function gateContent(cfg) {
   const results = contentPerInstance(name);
   // a content case groups fields that must share one height (data-same-height): an adornment, an icon button or chips must not grow the box
   for (const group of document.querySelectorAll('#mount [data-same-height]')) {
-    const heights = [...group.querySelectorAll('.MuiInputBase-root')].filter((el) => !el.parentElement.closest('.MuiInputBase-root')).map((el) => Math.round(el.getBoundingClientRect().height * 100) / 100);
+    const heights = [...group.querySelectorAll(CONTENT.inputRoot)].filter((el) => !el.parentElement.closest(CONTENT.inputRoot)).map((el) => Math.round(el.getBoundingClientRect().height * 100) / 100);
     if (heights.length > 1 && Math.max(...heights) - Math.min(...heights) > 0.5 && results.length) {
       results[0].failures.push({ rule: 'same-height', detail: `fields that should match render at ${[...new Set(heights)].map((h) => `${h}px`).join(' and ')} (${group.dataset.sameHeight}) — something beside the text grows the box` });
     }
@@ -1690,7 +1696,7 @@ function contentPerInstance(name) {
     const box = instance.getBoundingClientRect();
     const field = [...instance.querySelectorAll(TEXT_FIELD)].find((el) => !el.getAttribute('aria-hidden') && shown(el.getBoundingClientRect()) && getComputedStyle(el).visibility !== 'hidden' && Number(getComputedStyle(el).opacity) > 0);
     const decorations = [...instance.querySelectorAll(DECORATION)].filter((d) => shown(d.getBoundingClientRect()) && !(field && (d.contains(field) || field.contains(d))) && !d.closest('[aria-hidden="true"]:not(svg)') && getComputedStyle(d).visibility !== 'hidden');
-    const label = (d) => (d.matches('svg') ? 'icon' : d.matches('.MuiChip-root') ? 'chip' : d.matches('.MuiInputAdornment-root') ? 'adornment' : 'button');
+    const label = (d) => (d.matches('svg') ? 'icon' : d.matches(CONTENT.chip) ? 'chip' : d.matches(CONTENT.adornment) ? 'adornment' : 'button');
     if (field) {
       const text = contentBox(field);
       // a field's text area must not run under its adornments, icons, chips or buttons
@@ -1715,8 +1721,8 @@ function contentPerInstance(name) {
         }
       }
       // the label must not sit on the value: compare the label's text with the value's glyph band
-      const control = instance.closest('.MuiFormControl-root') ?? instance;
-      const labelEl = control.querySelector('.MuiFormLabel-root');
+      const control = instance.closest(CONTENT.formControl) ?? instance;
+      const labelEl = control.querySelector(CONTENT.formLabel);
       const hasValue = (field.value ?? field.textContent ?? '').replace(/\u200b/g, '').trim() !== '';
       if (labelEl && hasValue && !field.matches('textarea')) {
         const fs = parseFloat(getComputedStyle(field).fontSize);
@@ -1845,7 +1851,7 @@ window.__runCapture = async function runCapture(cfg) {
   const components = withMarks({ ...themeOptions.components }, name, cfg.slots ?? ['root'], seen);
   const theme = createTheme({
     ...themeOptions,
-    components: { ...components, MuiButtonBase: { ...components.MuiButtonBase, defaultProps: { disableRipple: true, ...components.MuiButtonBase?.defaultProps } } },
+    components: withEngineDefaults(components),
   });
   const mount = document.getElementById('mount');
   const host = document.createElement('div');
@@ -1877,7 +1883,7 @@ function measureTarget({ name, host, root, seen }, cfg) {
   if (cfg.graphDump) {
     // source-graph raw material: the component's own root element's classes (co-located Mui prefixes = extends)
     // + descendant Mui classes grouped per element (other components' -root classes = composes)
-    const muiOnly = (el) => [...el.classList].filter((c) => /^Mui[A-Z]/.test(c));
+    const muiOnly = (el) => [...el.classList].filter((c) => COMPONENT_CLASS.test(c));
     const rootEl = slotEl('root');
     result.graph = {
       rootClasses: rootEl ? muiOnly(rootEl) : [],

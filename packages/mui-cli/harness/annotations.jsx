@@ -1,4 +1,5 @@
 import * as React from 'react';
+import facts from '../data/material/facts.json';
 
 // The colors browser devtools use when it highlights a box.
 const PADDING_COLOR = '#c3e5a5';
@@ -134,7 +135,7 @@ function useStageEffect(stageRef, selectors, read, deps) {
     // records can bring new elements that need observing.
     const mutation = new MutationObserver((records) => {
       const relevant = records.filter(
-        (record) => !record.target.closest?.('.MuiTouchRipple-root'),
+        (record) => !record.target.closest?.(facts.ripple.root),
       );
       if (relevant.length === 0) {
         return;
