@@ -5,13 +5,16 @@ import path from 'node:path';
 import { label, project } from '../helpers/cli.mjs';
 import { BUILDS, mui } from './matrix.mjs';
 
-const cwd = project('build-contract');
-fs.writeFileSync(path.join(cwd, 'theme.mjs'), `export default { components: { MuiButton: { styleOverrides: { root: { padding: '9px 21px' } } } } };\n`);
-fs.writeFileSync(path.join(cwd, 'onto-items.json'), JSON.stringify({ 'padding-inline': { gutter: 'bottom', out: -3 } }));
+const scratch = project('build-contract');
+const folders = [...new Set([scratch, ...BUILDS.map((build) => build.cwd).filter(Boolean)])];
+for (const folder of folders) {
+  fs.writeFileSync(path.join(folder, 'theme.mjs'), `export default { components: { MuiButton: { styleOverrides: { root: { padding: '9px 21px' } } } } };\n`);
+  fs.writeFileSync(path.join(folder, 'onto-items.json'), JSON.stringify({ 'padding-inline': { gutter: 'bottom', out: -3 } }));
+}
 
 after(() => {
-  mui(cwd, ['server', 'stop']);
-  fs.rmSync(cwd, { recursive: true, force: true });
+  folders.forEach((folder) => mui(folder, ['server', 'stop']));
+  fs.rmSync(scratch, { recursive: true, force: true });
 });
 
 const once = (fn) => {
@@ -58,6 +61,7 @@ for (const build of BUILDS) {
     test.todo(name(`every check: ${build.unavailable}`));
     continue;
   }
+  const cwd = build.cwd ?? scratch;
   const annotate = (...args) => mui(cwd, ['--json', 'annotate', ...args, ...build.args]);
   const button = once(() => annotate('Button'));
 
@@ -66,8 +70,12 @@ for (const build of BUILDS) {
     assert.equal(button().data.renderedWith.material, build.material);
   });
 
-  test(name('1. the output names the build'), { todo: 'step 3 (--build): the output names the build and the path it loaded, which tells a project install from a release of the same version' }, () => {
-    assert.equal(button().data.build?.kind, build.kind);
+  test(name('1. the output names the build'), () => {
+    const named = button().data.build;
+    assert.equal(named?.kind, build.kind);
+    assert.equal(named.version, build.material);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(named.path, 'package.json'), 'utf8')).version, build.material);
+    assert.ok(build.loadedFrom(named.path), named.path);
   });
 
   test(name('2. a theme override reaches the component'), () => {

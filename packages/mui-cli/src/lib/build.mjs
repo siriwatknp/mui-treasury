@@ -10,7 +10,7 @@ const CLI_ROOT = path.resolve(fileURLToPath(import.meta.url), '../../..');
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const PINNED_PR_BUILD = /^https:\/\/pkg\.pr\.new\/(?:[\w.-]+\/)*@mui\/material@([0-9a-f]{7,40})$/;
 
-export const BUILD_USAGE = 'project, cli, an exact version (9.3.0) or a pkg.pr.new link pinned to a commit (https://pkg.pr.new/mui/material-ui/@mui/material@4db06d1)';
+const BUILD_USAGE = 'project, cli, an exact version (9.3.0) or a pkg.pr.new link pinned to a commit (https://pkg.pr.new/mui/material-ui/@mui/material@4db06d1)';
 
 export function parseBuild(input, source = '--build') {
   const value = String(input ?? '').trim();

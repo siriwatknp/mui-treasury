@@ -2,7 +2,7 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { materialCacheRoot, parsePkgVersion } from '../../src/lib/pkgVersion.mjs';
+import { materialCacheRoot, parseBuild } from '../../src/lib/build.mjs';
 import { CLI_ROOT, project, projectServers } from '../helpers/cli.mjs';
 import { BUILD_CACHE, BUILDS, mui, muiAsync } from './matrix.mjs';
 
@@ -13,12 +13,12 @@ const buildOf = (kind) => BUILDS.find((build) => build.kind === kind);
 const release = buildOf('version');
 const pr = buildOf('pr');
 const COLD = '9.2.0';
-const cold = { args: ['--pkg-version', COLD] };
+const cold = { args: ['--build', COLD] };
 const annotateButton = (build, options) => muiAsync(cwd, ['--json', 'annotate', 'Button', ...build.args], options);
 const materialOf = (runs) => runs.map((r) => r.data?.renderedWith.material);
 
 const serverPidOf = (build) => {
-  const dir = path.join(materialCacheRoot({ XDG_CACHE_HOME: BUILD_CACHE }), parsePkgVersion(build.args[1]).folder);
+  const dir = fs.realpathSync(path.join(materialCacheRoot({ XDG_CACHE_HOME: BUILD_CACHE }), parseBuild(build.args[1]).folder, 'node_modules/@mui/material'));
   return projectServers(cwd).find((lock) => lock.materialDir === dir)?.pid;
 };
 const alive = (pid) => {
@@ -86,7 +86,7 @@ test('2. a run past the server cap renders in its own process and stops no serve
 test('3. two cold runs of the same build end on one install and leave nothing half-written', async () => {
   const runs = await Promise.all([annotateButton(cold, { cache: coldCache }), annotateButton(cold, { cache: coldCache })]);
   assert.deepEqual(materialOf(runs), [COLD, COLD]);
-  assert.deepEqual(fs.readdirSync(coldRoot), [parsePkgVersion(COLD).folder]);
+  assert.deepEqual(fs.readdirSync(coldRoot), [parseBuild(COLD).folder]);
 });
 
 test('4. two in-process runs in parallel on a cold Vite cache both finish', async () => {
