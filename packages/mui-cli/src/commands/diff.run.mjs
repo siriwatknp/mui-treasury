@@ -69,10 +69,10 @@ export async function run(program, names, options) {
   }
   const themeFile = path.resolve(options.theme);
   const { byComponent } = await loadSeams();
+  const build = await (await import('../lib/build.mjs')).resolveBuild({ flag: options.build });
   const baseline = baselineFor(themeFile, options.against);
   const { fontsForTheme } = await import('../lib/fonts.mjs');
   const fonts = [...new Map([...(await fontsForTheme(themeFile, options)), ...(baseline.file ? await fontsForTheme(baseline.file, options) : [])].map((f) => [f.file, f])).values()];
-  const build = await (await import('../lib/build.mjs')).resolveBuild({ flag: options.build });
   try {
     const after = await loadThemeModule(themeFile);
     const before = baseline.file ? await loadThemeModule(baseline.file) : {};

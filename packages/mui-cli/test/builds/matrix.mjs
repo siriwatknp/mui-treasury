@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import { materialCacheRoot } from '../../src/lib/build.mjs';
 import { CLI_ROOT, mui as run, muiAsync as runAsync } from '../helpers/cli.mjs';
 
 export const BUILD_CACHE = path.join(os.tmpdir(), 'mui-cli-builds-cache', crypto.createHash('sha1').update(CLI_ROOT).digest('hex').slice(0, 8));
@@ -35,12 +36,12 @@ function installedProject(version) {
 }
 
 const projectDir = fs.realpathSync(installedProject('9.3.0'));
-const cacheDir = fs.realpathSync(BUILD_CACHE);
+const materialCache = path.join(fs.realpathSync(BUILD_CACHE), path.relative(BUILD_CACHE, materialCacheRoot({ XDG_CACHE_HOME: BUILD_CACHE })));
 
 export const BUILDS = [
   { kind: 'cli', args: [], material: cliMaterial, shippedRecord: true, loadedFrom: (dir) => dir === cliMaterialDir },
-  { kind: 'version', args: ['--build', '9.3.0'], material: '9.3.0', loadedFrom: (dir) => dir.startsWith(cacheDir) },
-  { kind: 'pr', args: ['--build', 'https://pkg.pr.new/mui/material-ui/@mui/material@4a3b079'], material: '10.0.0-alpha.0', menu2Demo: MENU2_DEMO, loadedFrom: (dir) => dir.startsWith(cacheDir) },
+  { kind: 'version', args: ['--build', '9.3.0'], material: '9.3.0', loadedFrom: (dir) => dir.startsWith(materialCache) },
+  { kind: 'pr', args: ['--build', 'https://pkg.pr.new/mui/material-ui/@mui/material@4a3b079'], material: '10.0.0-alpha.0', menu2Demo: MENU2_DEMO, loadedFrom: (dir) => dir.startsWith(materialCache) },
   { kind: 'project', args: [], material: '9.3.0', cwd: projectDir, loadedFrom: (dir) => dir.startsWith(projectDir) },
   { kind: 'checkout-material', unavailable: 'step 5: checkout builds are not supported yet; they will read a clone from MUI_CLI_CHECKOUT_MATERIAL' },
   { kind: 'checkout-x', unavailable: 'step 5: checkout builds are not supported yet; they will read a clone from MUI_CLI_CHECKOUT_X' },

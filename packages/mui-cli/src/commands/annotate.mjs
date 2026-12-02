@@ -11,7 +11,7 @@ export function registerAnnotate(program) {
     .option('--theme <file>', 'render under this theme module (default-exports createTheme options)')
     .option('--scheme <light|dark>', 'annotation colors for a light or dark page', 'light')
     .option(...BUILD_OPTION)
-    .option('--demo <file|link>', 'render this demo (default export) instead of a generated <Component>: a local .tsx/.jsx or a GitHub link to one; a link pinned to a mui/material-ui commit renders that commit\'s PR build unless --build says otherwise. Needed for a component newer than this CLI\'s data')
+    .option('--demo <file|link>', 'render this demo (default export) instead of a generated <Component>: a local .tsx/.jsx or a GitHub link to one; a link pinned to a mui/material-ui commit renders that commit\'s PR build unless --build or "mui-cli".build in package.json picks another. Needed for a component newer than this CLI\'s data')
     .option('--strict', 'exit 1 when labels collide')
     .option('--shot <file>', 'screenshot output path')
     .action((...args) => import('./annotate.run.mjs').then((m) => m.run(program, ...args)));
