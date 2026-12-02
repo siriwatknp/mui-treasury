@@ -74,6 +74,7 @@ export function helpersFor(page) {
       const viewport = page.viewportSize();
       let clip = clipOf(frame);
       let redrawn = null;
+      let grown = false;
       try {
         for (let tries = 0; tries < 3; tries += 1) {
           const now = page.viewportSize();
@@ -81,12 +82,13 @@ export function helpersFor(page) {
             break;
           }
           await page.setViewportSize({ width: Math.max(now.width, clip.x + clip.width), height: Math.max(now.height, clip.y + clip.height) });
+          grown = true;
           redrawn = await page.evaluate(() => window.__runCapture({ redraw: true }));
           clip = clipOf(redrawn.frame);
         }
         await page.screenshot({ path: outPath, clip });
       } finally {
-        if (redrawn) {
+        if (grown) {
           await page.setViewportSize(viewport);
         }
       }
