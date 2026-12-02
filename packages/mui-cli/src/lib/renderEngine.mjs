@@ -63,24 +63,14 @@ export function helpersFor(page) {
       await page.locator(selector).screenshot({ path: outPath });
       return outPath;
     },
-    screenshotDrawn: async (selector, outPath, margin = 24) => {
-      const clip = await page.evaluate(
-        ({ sel, m }) => {
-          const overlay = document.querySelector(sel).querySelector('[data-annotate-frame]');
-          const frame = JSON.parse(overlay.dataset.annotateFrame);
-          const marks = [...overlay.querySelectorAll('svg *')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 || r.height > 0);
-          const rects = [frame, ...marks.map((r) => ({ left: r.left - 1, top: r.top - 1, right: r.right + 1, bottom: r.bottom + 1 }))];
-          const x = Math.max(0, Math.floor(Math.min(...rects.map((r) => r.left)) - m));
-          const y = Math.max(0, Math.floor(Math.min(...rects.map((r) => r.top)) - m));
-          return { x, y, width: Math.ceil(Math.max(...rects.map((r) => r.right)) + m) - x, height: Math.ceil(Math.max(...rects.map((r) => r.bottom)) + m) - y };
-        },
-        { sel: selector, m: margin },
-      );
+    screenshotDrawn: async (frame, outPath, margin = 24) => {
+      const x = Math.max(0, Math.floor(frame.left - margin));
+      const y = Math.max(0, Math.floor(frame.top - margin));
+      const clip = { x, y, width: Math.ceil(frame.right + margin) - x, height: Math.ceil(frame.bottom + margin) - y };
       const viewport = page.viewportSize();
-      const needed = { width: Math.max(viewport.width, clip.x + clip.width), height: Math.max(viewport.height, clip.y + clip.height) };
-      const grow = needed.width > viewport.width || needed.height > viewport.height;
+      const grow = clip.x + clip.width > viewport.width || clip.y + clip.height > viewport.height;
       if (grow) {
-        await page.setViewportSize(needed);
+        await page.setViewportSize({ width: Math.max(viewport.width, clip.x + clip.width), height: Math.max(viewport.height, clip.y + clip.height) });
       }
       try {
         await page.screenshot({ path: outPath, clip });

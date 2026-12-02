@@ -1077,31 +1077,30 @@ function paints(el) {
 
 const NEARBY = 72;
 
+const hit = (a, b, pad = 0) => a.left < b.right + pad && b.left < a.right + pad && a.top < b.bottom + pad && b.top < a.bottom + pad;
+const unionOf = (rects) => ({ left: Math.min(...rects.map((r) => r.left)), top: Math.min(...rects.map((r) => r.top)), right: Math.max(...rects.map((r) => r.right)), bottom: Math.max(...rects.map((r) => r.bottom)) });
+
 /** Everything the render painted on the page, wherever it landed: not the stage's own chrome, not a full-page backdrop. */
 function sceneInk(stage, demo) {
   const chrome = (el) => el.id === 'mount' || el === stage || (stage.contains(el) && !demo.contains(el));
-  return Array.from(document.body.querySelectorAll('*'))
-    .filter((el) => !chrome(el) && paints(el))
-    .map((el) => el.getBoundingClientRect())
-    .filter((r) => r.width >= 2 && r.height >= 2 && !(r.width >= innerWidth && r.height >= innerHeight));
+  return Array.from(document.body.querySelectorAll('*')).flatMap((el) => {
+    const r = el.getBoundingClientRect();
+    const sized = r.width >= 2 && r.height >= 2 && !(r.width >= innerWidth && r.height >= innerHeight);
+    return sized && !chrome(el) && paints(el) ? [r] : [];
+  });
 }
 
 /** The target grown over the scene content next to it, so rails and labels go around that content, not across it. */
-function aroundScene(target, stage, ink) {
-  const origin = stage.getBoundingClientRect();
-  let box = { left: target.left, top: target.top, right: target.right, bottom: target.bottom };
-  const near = (r) => r.left < box.right + NEARBY && r.right > box.left - NEARBY && r.top < box.bottom + NEARBY && r.bottom > box.top - NEARBY;
-  const inside = (r) => r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom;
+function aroundScene(target, ink) {
+  let box = unionOf([target]);
+  let rest = ink;
   for (let grew = true; grew; ) {
-    grew = false;
-    for (const r of ink) {
-      if (near(r) && !inside(r)) {
-        box = { left: Math.min(box.left, r.left), top: Math.min(box.top, r.top), right: Math.max(box.right, r.right), bottom: Math.max(box.bottom, r.bottom) };
-        grew = true;
-      }
-    }
+    const near = rest.filter((r) => hit(r, box, NEARBY));
+    rest = rest.filter((r) => !near.includes(r));
+    grew = near.length > 0;
+    box = unionOf([box, ...near]);
   }
-  return { x: box.left - origin.left, y: box.top - origin.top, width: box.right - box.left, height: box.bottom - box.top };
+  return box;
 }
 
 /** Render one probe inside a stage with label room, draw the claims, report collisions. cfg.annotate = { claims, scheme?, room? } */
@@ -1172,15 +1171,14 @@ async function drawAnnotations({ stage, demo, component }, cfg) {
   const absent = absences.length > 0 && absences.every(Boolean) ? absences[0] : null;
   const resolved = sampled.map((claim) => ({ claim, ...resolveClaims(stage, demo, [claim]) }));
   const target = picked.find(Boolean);
-  const bounds = target ? aroundScene(target.getBoundingClientRect(), stage, sceneInk(stage, demo)) : resolved[0]?.bounds;
+  const ink = sceneInk(stage, demo);
   const origin = stage.getBoundingClientRect();
-  const room = bounds ? { left: origin.left + bounds.x, top: origin.top + bounds.y } : { left: Infinity, top: Infinity };
+  const scene = target ? aroundScene(target.getBoundingClientRect(), ink) : null;
+  const bounds = scene ? { x: scene.left - origin.left, y: scene.top - origin.top, width: scene.right - scene.left, height: scene.bottom - scene.top } : resolved[0]?.bounds;
+  const room = scene ?? { left: Infinity, top: Infinity };
   const items = spreadAcrossSides(resolved.flatMap(({ claim, items: drawn }) => drawn.map((item) => ({ item, pinned: Boolean(claim.pinned) }))), bounds, room);
   const overlay = document.createElement('div');
   overlay.style.cssText = 'position:absolute;inset:0;pointer-events:none;';
-  if (bounds) {
-    overlay.dataset.annotateFrame = JSON.stringify({ left: origin.left + bounds.x, top: origin.top + bounds.y, right: origin.left + bounds.x + bounds.width, bottom: origin.top + bounds.y + bounds.height });
-  }
   stage.appendChild(overlay);
   rootOf(overlay).render(<Annotate items={items} bounds={bounds} scheme={scheme} />);
   await settleCommit([overlay]);
@@ -1189,7 +1187,6 @@ async function drawAnnotations({ stage, demo, component }, cfg) {
   const texts = Array.from(overlay.querySelectorAll('.pass-labels text'))
     .map((t) => ({ label: t.textContent, b: t.getBoundingClientRect() }))
     .filter((t) => t.b.width > 0 && t.b.height > 0);
-  const hit = (a, b, pad = 0) => a.left < b.right + pad && b.left < a.right + pad && a.top < b.bottom + pad && b.top < a.bottom + pad;
   const labelOverLabel = [];
   for (let i = 0; i < texts.length; i += 1) {
     for (let j = i + 1; j < texts.length; j += 1) {
@@ -1198,10 +1195,13 @@ async function drawAnnotations({ stage, demo, component }, cfg) {
       }
     }
   }
-  const ink = sceneInk(stage, demo);
   const labelOverComponent = texts.filter((t) => ink.some((p) => hit(t.b, p))).map((t) => t.label);
+  const marks = Array.from(overlay.querySelectorAll('svg *'))
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 0 || r.height > 0);
   return {
     selector: `#${id}`,
+    frame: unionOf([scene ?? stage.getBoundingClientRect(), ...marks]),
     items: items.map((item) => ({ kind: item.kind, tone: item.tone ?? null, icon: Boolean(item.outline), measures: item.measures, label: item.label, gutter: item.route.gutter, rung: item.route.out ?? 0 })),
     collisions: { labelOverLabel, labelOverComponent },
     absent,
