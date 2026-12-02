@@ -172,11 +172,11 @@ const fontsKey = (fonts) => sha(...fonts.map((f) => {
 export const caseId = (c) => sha(JSON.stringify(Object.keys(c).sort().map((k) => [k, c[k]])));
 
 /** The cache for one theme (or vanilla) in this project: lookup before a case runs, put after, save at the end. `reuse: false` only stores. */
-export async function openCache({ hostRoot = process.cwd(), themeFile, fonts = [], reuse = true }) {
+export async function openCache({ hostRoot = process.cwd(), themeFile, fonts = [], build = null, reuse = true }) {
   const dir = path.join(hostRoot, 'node_modules/.cache/mui-cli/verify', sha(themeFile ? path.resolve(themeFile) : 'vanilla'));
   const file = path.join(dir, 'results.json');
   const theme = themeFile ? await themeKeys(themeFile) : { globalKey: 'vanilla', componentKey: () => '-' };
-  const env = sha(cliKey(), packagesKey(hostRoot), fontsKey(fonts), theme.globalKey);
+  const env = sha(cliKey(), packagesKey(hostRoot), build ? `${build.path}@${build.version}` : '', fontsKey(fonts), theme.globalKey);
   const shotsRoot = path.join(dir, 'shots');
   const shots = path.join(shotsRoot, env);
   const readDisk = () => {

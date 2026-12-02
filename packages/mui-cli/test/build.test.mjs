@@ -1,0 +1,81 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import { materialCacheRoot, parseBuild, resolveBuild } from '../src/lib/build.mjs';
+
+const CLI_MATERIAL = fs.realpathSync(path.dirname(createRequire(import.meta.url).resolve('@mui/material/package.json')));
+const PR_LINK = 'https://pkg.pr.new/mui/material-ui/@mui/material@4a3b079';
+
+const folder = (prefix) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `${prefix}-`)));
+const writeJson = (file, value) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(value));
+};
+const projectWith = (version, setting) => {
+  const dir = folder('build-project');
+  writeJson(path.join(dir, 'package.json'), { private: true, ...(setting && { 'mui-cli': { build: setting } }) });
+  writeJson(path.join(dir, 'node_modules/@mui/material/package.json'), { name: '@mui/material', version });
+  return dir;
+};
+
+test('an exact version installs from npm and names files after itself', () => {
+  assert.deepEqual(parseBuild('9.3.0'), { kind: 'version', spec: '@mui/material@9.3.0', label: '9.3.0', folder: '9.3.0' });
+  assert.equal(parseBuild('10.0.0-alpha.0').spec, '@mui/material@10.0.0-alpha.0');
+});
+
+test('a pkg.pr.new link pinned to a commit installs from the link and names files after the commit', () => {
+  assert.deepEqual(parseBuild(PR_LINK), { kind: 'pr', spec: PR_LINK, label: '4a3b079', folder: 'pr-4a3b079' });
+});
+
+test('anything that can change under the same name is refused', () => {
+  for (const input of ['9.3', '^9.3.0', 'latest', 'https://pkg.pr.new/mui/material-ui/@mui/material@47123', 'https://pkg.pr.new/mui/material-ui/@mui/system@4db06d1', '']) {
+    assert.throws(() => parseBuild(input), /--build takes project, cli, an exact version/, input);
+  }
+  assert.throws(() => parseBuild('checkout'), /checkout builds are not supported yet/);
+});
+
+test('installs live under XDG_CACHE_HOME, else ~/.cache', () => {
+  const xdg = folder('xdg');
+  assert.equal(materialCacheRoot({ XDG_CACHE_HOME: xdg }), path.join(xdg, 'mui-cli', 'material'));
+  assert.match(materialCacheRoot({}), /\.cache[/\\]mui-cli[/\\]material$/);
+});
+
+test('outside a project the build is the CLI copy, inside one it is the project install', async () => {
+  assert.deepEqual(await resolveBuild({ cwd: folder('no-project') }), {
+    kind: 'cli',
+    version: JSON.parse(fs.readFileSync(path.join(CLI_MATERIAL, 'package.json'), 'utf8')).version,
+    path: CLI_MATERIAL,
+  });
+  const project = projectWith('9.0.0');
+  assert.deepEqual(await resolveBuild({ cwd: path.join(project, 'src') }), { kind: 'project', version: '9.0.0', path: path.join(project, 'node_modules/@mui/material') });
+});
+
+test('the flag beats the package.json setting, which beats a pinned demo link, which beats the project', async (t) => {
+  const xdg = folder('xdg');
+  writeJson(path.join(materialCacheRoot({ XDG_CACHE_HOME: xdg }), 'pr-4a3b079/node_modules/@mui/material/package.json'), { name: '@mui/material', version: '10.0.0-alpha.0' });
+  const before = process.env.XDG_CACHE_HOME;
+  process.env.XDG_CACHE_HOME = xdg;
+  t.after(() => {
+    if (before === undefined) {
+      delete process.env.XDG_CACHE_HOME;
+    } else {
+      process.env.XDG_CACHE_HOME = before;
+    }
+  });
+
+  const plain = projectWith('9.0.0');
+  assert.equal((await resolveBuild({ cwd: plain, demoLink: PR_LINK })).kind, 'pr');
+  const pinnedToCli = projectWith('9.0.0', 'cli');
+  assert.equal((await resolveBuild({ cwd: pinnedToCli, demoLink: PR_LINK })).kind, 'cli');
+  assert.equal((await resolveBuild({ cwd: pinnedToCli, flag: 'project' })).kind, 'project');
+});
+
+test('a build that cannot be found or read names where it came from', async () => {
+  const empty = folder('no-project');
+  await assert.rejects(resolveBuild({ cwd: empty, flag: 'project' }), new RegExp(`no @mui/material installed in ${empty}`));
+  const bad = projectWith('9.0.0', 'latest');
+  await assert.rejects(resolveBuild({ cwd: bad }), new RegExp(`"mui-cli".build in ${path.join(bad, 'package.json')} takes project, cli`));
+});

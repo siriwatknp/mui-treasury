@@ -104,7 +104,7 @@ export async function renderServerStatus(hostRoot = process.cwd()) {
   return servers.length ? { running: true, servers, idleMs: IDLE_MS } : null;
 }
 
-/** Stop this project's warm render servers (its own Material UI and any --pkg-version one), if any are up. */
+/** Stop this project's warm render servers, one per build and set of theme folders, if any are up. */
 export async function stopRenderServer(hostRoot = process.cwd()) {
   const live = (await Promise.all(projectLocks(hostRoot).map((lock) => readLiveLock(lock.key)))).filter(Boolean);
   if (!live.length) {
@@ -117,44 +117,31 @@ export async function stopRenderServer(hostRoot = process.cwd()) {
   return true;
 }
 
-/**
- * @param {(run: (cfg: object) => Promise<any>, helpers?: { screenshotElement: Function, screenshotDrawn: Function, forcePseudo: Function, interact: Function, renderSheet: Function, clear: Function }) => Promise<any>} fn
- * @param {{ themeFile?: string, colorScheme?: 'light' | 'dark', scale?: number, width?: number, material?: { dir: string, version: string }, demoFile?: string }} [options]
- */
-let versionNoted = false;
-/** Once per run: name the --pkg-version build, or say when the project's Material UI is not the version this CLI's data was built from. */
-async function noteVersion(hostRoot, note, material) {
-  if (versionNoted) {
+let buildNoted = false;
+/** Once per run: the build this run renders, and a warning when it is not the version this CLI's data was built from. */
+async function noteBuild(build, note) {
+  if (buildNoted) {
     return;
   }
-  versionNoted = true;
-  if (material) {
-    const { builtWith } = await import('./data.mjs');
-    const built = builtWith().material;
-    const majorMinor = (v) => v.split('.').slice(0, 2).join('.');
-    const drift = majorMinor(material.version) === majorMinor(built) ? '' : ` — data built with ${built}: parts changed since may be missing labels or fail to render`;
-    note(drift ? '⚠' : '📦', `rendering @mui/material ${material.version} from --pkg-version${drift}`);
-    return;
-  }
-  try {
-    const { createRequire } = await import('node:module');
-    const { builtWith } = await import('./data.mjs');
-    const { compareVersions } = await import('./versionCheck.mjs');
-    const have = JSON.parse(fs.readFileSync(createRequire(path.join(hostRoot, 'package.json')).resolve('@mui/material/package.json'), 'utf8')).version;
-    const material = compareVersions(builtWith(), { material: have }).find((v) => v.lib === 'material');
-    if (material.level !== 'ok') {
-      note('⚠', `${material.message} — \`mui doctor\` for details`);
-    }
-  } catch {
-    // no @mui/material to compare: the render itself reports it
-  }
+  buildNoted = true;
+  const { builtWith } = await import('./data.mjs');
+  const built = builtWith().material;
+  const majorMinor = (v) => v.split('.').slice(0, 2).join('.');
+  const drift = majorMinor(build.version) === majorMinor(built) ? '' : ` — data built with ${built}: parts changed since may be missing labels or fail to render`;
+  note(drift ? '⚠' : '📦', `build: ${build.kind} @mui/material ${build.version} (${build.path})${drift}`);
 }
 
-export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts = [], colorScheme, scale = 1, width = 900, material = null, demoFile = null } = {}) {
+/**
+ * @param {(run: (cfg: object) => Promise<any>, helpers?: { screenshotElement: Function, screenshotDrawn: Function, forcePseudo: Function, interact: Function, renderSheet: Function, clear: Function }) => Promise<any>} fn
+ * @param {{ themeFile?: string, colorScheme?: 'light' | 'dark', scale?: number, width?: number, build?: { kind: string, version: string, path: string }, demoFile?: string }} [options]
+ */
+export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts = [], colorScheme, scale = 1, width = 900, build = null, demoFile = null } = {}) {
   const { step, note } = await import('./progress.mjs');
+  const { cliMaterial, resolveBuild } = await import('./build.mjs');
   const hostRoot = process.cwd();
-  const materialDir = material?.dir ?? null;
-  await noteVersion(hostRoot, note, material);
+  const rendered = build ?? (await resolveBuild({ step }));
+  const materialDir = rendered.path === cliMaterial() ? null : rendered.path;
+  await noteBuild(rendered, note);
   const themeDirs = [...new Set([themeFile, demoFile, ...otherThemeFiles, ...fonts.map((f) => f.file)].filter(Boolean).map((f) => path.dirname(path.resolve(f))))];
   const themeUrl = themeFile ? `/@fs/${path.resolve(themeFile)}` : undefined;
   // always sent, empty too: a reused page drops the fonts an earlier command loaded

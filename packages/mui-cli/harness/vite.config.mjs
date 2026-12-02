@@ -22,6 +22,7 @@ const isBare = (id) => !id.startsWith('.') && !id.startsWith('/') && !id.startsW
 const MATERIAL_CORE = /^@mui\/(material|system|utils|styled-engine|private-theming|types|core-downloads-tracker)(\/|$)/;
 const ONE_COPY = /^@mui\/(material|system|utils|styled-engine|private-theming|types|core-downloads-tracker|icons-material)(\/|$)/;
 const requireMaterial = materialDir ? createRequire(path.join(materialDir, 'package.json')) : null;
+const materialInstall = materialDir?.split(`${path.sep}node_modules${path.sep}`)[0];
 const requireFor = (entry) => (requireMaterial && MATERIAL_CORE.test(entry) ? requireMaterial : requireFromHost);
 const exported = (c) => {
   try {
@@ -104,7 +105,7 @@ export default {
         process.env.MUI_CLI_VITE_CACHE,
         ...(process.env.MUI_CLI_HOST_ROOT ? [process.env.MUI_CLI_HOST_ROOT, searchForWorkspaceRoot(process.env.MUI_CLI_HOST_ROOT)] : []),
         ...(process.env.MUI_CLI_THEME_DIR ? process.env.MUI_CLI_THEME_DIR.split(path.delimiter) : []),
-        ...(materialDir ? [materialDir] : []),
+        ...(materialInstall ? [materialInstall] : []),
       ],
     },
   },

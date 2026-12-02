@@ -13,15 +13,15 @@ test('a material-ui link pinned to a commit downloads raw and implies that commi
   const demo = parseDemo(`https://github.com/mui/material-ui/blob/4a3b079/${PR_DEMO}#L5`);
   assert.equal(demo.url, `https://raw.githubusercontent.com/mui/material-ui/4a3b079/${PR_DEMO}`);
   assert.equal(demo.label, 'BasicMenu2.tsx');
-  assert.equal(demo.impliedPkgVersion, 'https://pkg.pr.new/mui/material-ui/@mui/material@4a3b079');
-  assert.equal(parseDemo(`https://raw.githubusercontent.com/mui/material-ui/4a3b079/${PR_DEMO}`).impliedPkgVersion, demo.impliedPkgVersion);
+  assert.equal(demo.impliedBuild, 'https://pkg.pr.new/mui/material-ui/@mui/material@4a3b079');
+  assert.equal(parseDemo(`https://raw.githubusercontent.com/mui/material-ui/4a3b079/${PR_DEMO}`).impliedBuild, demo.impliedBuild);
 });
 
 test('a branch link or another repo implies no build', () => {
   const branch = parseDemo(`https://github.com/mui/material-ui/blob/master/${PR_DEMO}`);
   assert.equal(branch.pinned, false);
-  assert.equal(branch.impliedPkgVersion, null);
-  assert.equal(parseDemo(`https://github.com/someone/fork/blob/4a3b079/${PR_DEMO}`).impliedPkgVersion, null);
+  assert.equal(branch.impliedBuild, null);
+  assert.equal(parseDemo(`https://github.com/someone/fork/blob/4a3b079/${PR_DEMO}`).impliedBuild, null);
 });
 
 test('anything that is not a module file or a GitHub file link is refused', () => {

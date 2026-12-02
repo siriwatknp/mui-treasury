@@ -58,7 +58,7 @@ export function cacheRoot(env = process.env) {
 /** One key per CLI code and install, cache folder, project and Material UI build: a render server and a Vite cache are shared only within it. */
 export function buildKey(hostRoot, materialDir = null) {
   const code = mtimes([...RENDER_CODE, ...xStyledProducts().flatMap((p) => [`data/x/${p}/renders.json`, `data/x/${p}/graph.json`])]);
-  return contentHash(`${fs.realpathSync(PKG_ROOT)}|${cliVersion()}|${lockfileStamp()}|${cacheRoot()}|${hostRoot}|${materialDir ?? ''}|${code}`);
+  return contentHash(`${fs.realpathSync(PKG_ROOT)}|${cliVersion()}|${lockfileStamp()}|${cacheRoot()}|${hostRoot}|${materialDir ? `${materialDir}:${fs.statSync(path.join(materialDir, 'package.json')).mtimeMs}` : ''}|${code}`);
 }
 
 const stale = (file) => {

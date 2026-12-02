@@ -131,6 +131,7 @@ export async function run(program, design, options) {
     fs.writeFileSync(themeFile, result.source);
   }
   const suffix = scheme === 'dark' ? '-dark' : '';
+  const build = await (await import('../lib/build.mjs')).resolveBuild({ flag: options.build, step: (await import('../lib/progress.mjs')).step });
   const themeName = front.name ?? path.basename(design).replace(/\.[^.]+$/, '');
 
   if (options.tokens) {
@@ -141,13 +142,13 @@ export async function run(program, design, options) {
         out = await run({ tokens: { title: `Design tokens — ${themeName}`, scheme, ...buildTokens(front) } });
         await helpers.screenshotElement(out.selector, shot);
       },
-      { themeFile, colorScheme: scheme },
+      { themeFile, colorScheme: scheme, build },
     );
     if ([...out.typography, ...out.colors, ...out.radius, ...out.spacing].some((r) => r.ok === false)) {
       process.exitCode = 1;
     }
     if (program.opts().json) {
-      jsonOut('tokens', { scheme, shot, ...out });
+      jsonOut('tokens', { scheme, build, shot, ...out });
       return;
     }
     console.log(`tokens — ${themeName}${scheme === 'dark' ? ' (dark)' : ''}\n`);
@@ -180,14 +181,14 @@ export async function run(program, design, options) {
       await helpers.forcePseudo('#mui-showcase [data-force="active"]', ['active']);
       await helpers.screenshotElement(out.selector, shot);
     },
-    { themeFile, colorScheme: scheme },
+    { themeFile, colorScheme: scheme, build },
   );
   const failed = out.colors.flatMap((c) => c.checks).filter((k) => k.ok === false).length;
   if (failed) {
     process.exitCode = 1;
   }
   if (program.opts().json) {
-    jsonOut('showcase', { family: familyName, scheme, shot, ...out });
+    jsonOut('showcase', { family: familyName, scheme, build, shot, ...out });
     return;
   }
   console.log(`showcase ${familyName} — ${themeName}${scheme === 'dark' ? ' (dark)' : ''}\n`);

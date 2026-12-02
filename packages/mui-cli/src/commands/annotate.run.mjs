@@ -74,7 +74,7 @@ export async function run(program, name, options) {
   if (options.demo && options.props) {
     throw new Error('--props sets the generated render; with --demo, set the props in the demo file');
   }
-  const { step, note } = await import('../lib/progress.mjs');
+  const { step } = await import('../lib/progress.mjs');
   let demo = null;
   if (options.demo) {
     const { ensureDemo } = await import('../lib/demoSource.mjs');
@@ -93,21 +93,14 @@ export async function run(program, name, options) {
   const propsKey = propsKeyOf(props);
   const themeFile = options.theme ? path.resolve(options.theme) : undefined;
   const scheme = options.scheme === 'dark' ? 'dark' : 'light';
-  const pkgVersion = options.pkgVersion ?? demo?.impliedPkgVersion;
-  if (!options.pkgVersion && demo?.impliedPkgVersion) {
-    note('🔗', `the --demo link is pinned to a material-ui commit: rendering with its PR build (${demo.impliedPkgVersion})`);
-  }
-  let material = null;
-  if (pkgVersion) {
-    const { ensureMaterial } = await import('../lib/pkgVersion.mjs');
-    material = await ensureMaterial(pkgVersion, { step });
-  }
-  const shot = path.resolve(options.shot ?? `annotate-${component.replace(/^Mui/, '')}${propsKey === 'base' ? '' : `-${propsKey.replace(/[=,]/g, '-')}`}${material ? `@${material.label}` : ''}.png`);
+  const { resolveBuild } = await import('../lib/build.mjs');
+  const build = await resolveBuild({ flag: options.build, demoLink: demo?.impliedBuild, step });
+  const shot = path.resolve(options.shot ?? `annotate-${component.replace(/^Mui/, '')}${propsKey === 'base' ? '' : `-${propsKey.replace(/[=,]/g, '-')}`}${build.label ? `@${build.label}` : ''}.png`);
 
   const { withCapture } = await import('../lib/capture.mjs');
   const { out, render, selector, claims } = await withCapture(
     (runCapture, helpers) => drawSlot(runCapture, helpers, { component, slot, props, aspects, routes, scheme, demo }, (drawn) => helpers.screenshotDrawn(drawn.frame, shot)),
-    { themeFile, colorScheme: scheme, scale: 2, material, demoFile: demo?.file },
+    { themeFile, colorScheme: scheme, scale: 2, build, demoFile: demo?.file },
   );
   if (out.absent) {
     const label = component.replace(/^Mui/, '');
@@ -121,7 +114,7 @@ export async function run(program, name, options) {
     process.exitCode = 1;
   }
   if (program.opts().json) {
-    jsonOut('annotate', { component, propsKey, ...out, frame: undefined, selector, claims, shot, ...(demo && { demo: demo.url ?? demo.file }) });
+    jsonOut('annotate', { component, propsKey, build, ...out, frame: undefined, selector, claims, shot, ...(demo && { demo: demo.url ?? demo.file }) });
     return;
   }
   console.log(`annotate ${component.replace(/^Mui/, '')} [${propsKey}] ${slot}${render.kind === 'demo' ? ` · in ${demo ? '' : 'docs demo '}${render.demo}` : ''}\n`);
