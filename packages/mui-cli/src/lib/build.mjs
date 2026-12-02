@@ -1,10 +1,8 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
-import { cacheRoot } from './cache.mjs';
+import { cacheRoot, publishDir } from './cache.mjs';
 
 const CLI_ROOT = path.resolve(fileURLToPath(import.meta.url), '../../..');
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
@@ -51,7 +49,8 @@ const versionAt = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'package.js
 
 const loaded = (kind, dir) => ({ kind, version: versionAt(dir), path: dir });
 
-export const cliMaterial = () => materialIn(CLI_ROOT);
+let cliCopy;
+export const cliMaterial = () => (cliCopy ??= materialIn(CLI_ROOT));
 
 const cliBuild = () => {
   const own = cliMaterial();
@@ -92,6 +91,8 @@ async function install({ spec, label, folder }) {
   const temp = fs.mkdtempSync(`${dir}.installing-`);
   try {
     fs.writeFileSync(path.join(temp, 'package.json'), '{ "private": true }\n');
+    const { execFile } = await import('node:child_process');
+    const { promisify } = await import('node:util');
     const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
     const args = ['install', '--ignore-scripts', '--legacy-peer-deps', '--no-audit', '--no-fund', '--no-package-lock', '--loglevel=error', spec];
     await promisify(execFile)(npm, args, { cwd: temp, shell: process.platform === 'win32', maxBuffer: 16 * 1024 * 1024 }).catch((err) => {
@@ -103,13 +104,7 @@ async function install({ spec, label, folder }) {
     if (!installedIn(temp)) {
       throw new Error(`could not install ${spec}: npm finished without @mui/material`);
     }
-    try {
-      fs.renameSync(temp, dir);
-    } catch (err) {
-      if (!installedIn(dir)) {
-        throw err;
-      }
-    }
+    publishDir(temp, dir, installedIn);
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
   }

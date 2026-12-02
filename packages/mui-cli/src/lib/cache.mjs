@@ -144,6 +144,19 @@ export function sweepDeadRuns(dir, pattern) {
   }
 }
 
+/** Move a finished temp folder into place; another run publishing the same folder first is fine once it is complete. */
+export function publishDir(temp, dir, complete) {
+  try {
+    fs.renameSync(temp, dir);
+  } catch (err) {
+    if (!complete(dir)) {
+      throw err;
+    }
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
 export function writeAtomic(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temp = `${file}.${runTag()}`;

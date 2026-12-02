@@ -22,7 +22,7 @@ for (const product of products) {
   if (missingTiers.length) {
     console.warn(`sync-seams-x ${product}: ${missingTiers.join(', ')} not installed — their slots are left out`);
   }
-  const data = extract(ROOT, { product, stdio: 'inherit' });
+  const data = await extract(ROOT, { product, stdio: 'inherit' });
   if (data.$source.x !== pin) {
     throw new Error(`extracted ${pkg}@${data.$source.x} but versions.json pins ${pin}`);
   }

@@ -103,9 +103,8 @@ const ownerStateCandidates = (style) => {
 const asOwnerState = (matcher) => Object.fromEntries(Object.entries(matcher).map(([k, v]) => [k, v === '@fn' ? () => {} : v]));
 const slotName = (slot) => (slot ? slot.charAt(0).toLowerCase() + slot.slice(1) : null);
 const elementName = (tag) => (typeof tag === 'string' ? tag : (tag?.displayName ?? tag?.name ?? tag?.render?.name ?? 'component'));
-for (const rec of records) {
-  const inner = rec.tag?.recorded;
-  if (rec.name && inner && !inner.name) {
+for (const rec of records.filter((r) => r.name)) {
+  for (let inner = rec.tag?.recorded; inner && !inner.name; inner = rec.tag?.recorded) {
     rec.styles = [...inner.styles, ...rec.styles];
     rec.tag = inner.tag;
   }
