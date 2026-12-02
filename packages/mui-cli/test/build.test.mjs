@@ -120,7 +120,8 @@ test('a vitest.shared.mts that is not a material-ui or mui-x alias leaves the pr
   const monorepo = projectWith('9.0.0');
   fs.writeFileSync(path.join(monorepo, 'vitest.shared.mts'), 'export default { test: {} };\n');
   assert.equal((await resolveBuild({ cwd: monorepo })).kind, 'project');
-  await assert.rejects(resolveBuild({ cwd: monorepo, flag: 'checkout' }), /vitest\.shared\.mts no longer exports `alias`/);
+  assert.deepEqual(await checkoutAlias(monorepo), []);
+  await assert.rejects(resolveBuild({ cwd: monorepo, flag: 'checkout' }), /is not inside a material-ui or mui-x clone \(a folder whose vitest\.shared\.mts exports an alias/);
 });
 
 test('a mui-x clone without its @mui/material installed says to install it', async (t) => {

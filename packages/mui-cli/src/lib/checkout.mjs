@@ -64,6 +64,7 @@ export async function checkoutAlias(root) {
     await loader.close();
   }
   if (!alias || typeof alias !== 'object') {
+    writeAtomic(cached, '[]');
     throw new Error(`${file} no longer exports \`alias\` (an object, or a list of { find, replacement }): checkout builds resolve packages through it`);
   }
   const entries = (Array.isArray(alias) ? alias : Object.entries(alias).map(([find, replacement]) => ({ find, replacement }))).map(({ find, replacement }) =>

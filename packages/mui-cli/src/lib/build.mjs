@@ -139,7 +139,7 @@ export async function resolveBuild({ flag, cwd = process.cwd(), demoLink = null 
     }
   }
   if (chosen?.kind === 'checkout') {
-    throw new Error(`--build checkout: ${path.resolve(cwd)} is not inside a material-ui or mui-x clone (a folder with vitest.shared.mts)`);
+    throw new Error(`--build checkout: ${path.resolve(cwd)} is not inside a material-ui or mui-x clone (a folder whose vitest.shared.mts exports an alias for @mui/material or an @mui/x-* package)`);
   }
   const project = materialIn(cwd);
   if (project) {
