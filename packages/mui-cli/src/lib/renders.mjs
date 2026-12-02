@@ -155,9 +155,8 @@ const TRIGGERS = '[aria-haspopup]:not([aria-haspopup="false"]), [aria-expanded="
 export function interactionSteps(component, interaction = []) {
   return interaction.flatMap((name) => {
     const [kind, nth] = name.split(':');
-    const recorded = facts().interactions[kind];
-    if (recorded) {
-      return recorded;
+    if (Object.hasOwn(facts().interactions, kind)) {
+      return facts().interactions[kind];
     }
     if (kind === 'popup') {
       return { click: `#mount :is(${TRIGGERS})` };

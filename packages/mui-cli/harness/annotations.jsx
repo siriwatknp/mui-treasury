@@ -53,14 +53,6 @@ const ANNOTATION_CSS = `
 /** The measurement kinds a claim can ask for. Derived so the vocabulary and
  * the fields each kind accepts stay one declaration. */
 
-/** The slot a reader toggles: every annotation on it goes together. */
-export const slotLabel = (annotation) =>
-  annotation.label ??
-  annotation.on
-    .replace(`.${facts.classPrefix}`, '')
-    .replace(/-root$/, '')
-    .replace(/-/g, ' ');
-
 const round = (value) => `${Math.round(value * 10) / 10}px`;
 
 const inset = (rect, edges) => ({

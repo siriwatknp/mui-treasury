@@ -1604,7 +1604,7 @@ async function gateRing(cfg) {
 
 const DECORATION = [CONTENT.adornment, 'svg', 'button', '[role=button]', CONTENT.chip, CONTENT.endAdornment].join(', ');
 // where a user types or reads a chosen value — not the invisible inputs behind checkboxes, radios, sliders, ratings
-const TEXT_FIELD = 'textarea, input:is(:not([type]), [type=text], [type=search], [type=email], [type=password], [type=number], [type=tel], [type=url]), [role=combobox]';
+const TEXT_FIELD = 'textarea, input:is(:not([type]), [type=text], [type=search], [type=email], [type=password], [type=number], [type=tel], [type=url]), select, [role=combobox]';
 const shown = (r) => r.width > 0.5 && r.height > 0.5;
 const meets = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
 const outside = (inner, outer) => Math.max(outer.left - inner.left, outer.top - inner.top, inner.right - outer.right, inner.bottom - outer.bottom);
@@ -1887,7 +1887,7 @@ function measureTarget({ name, host, root, seen }, cfg) {
   if (cfg.graphDump) {
     // source-graph raw material: the component's own root element's classes (co-located Mui prefixes = extends)
     // + descendant Mui classes grouped per element (other components' -root classes = composes)
-    const muiOnly = (el) => [...el.classList].filter((c) => COMPONENT_CLASS.test(c));
+    const muiOnly = (el) => [...el.classList].filter((c) => c.startsWith(PREFIX) && /^[A-Z]/.test(c.slice(PREFIX.length)));
     const rootEl = slotEl('root');
     result.graph = {
       rootClasses: rootEl ? muiOnly(rootEl) : [],
