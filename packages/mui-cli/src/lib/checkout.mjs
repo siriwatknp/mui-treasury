@@ -5,16 +5,13 @@ import { fileURLToPath } from 'node:url';
 import { cacheRoot, contentHash, writeAtomic } from './cache.mjs';
 
 const CLI_ROOT = path.resolve(fileURLToPath(import.meta.url), '../../..');
-const REPOS = { 'material-ui': 'packages/mui-material/package.json', 'mui-x': 'packages/x-data-grid/package.json' };
-const MATERIAL_SOURCES = ['mui-material', 'mui-system', 'mui-utils', 'mui-styled-engine', 'mui-private-theming'];
+const MATERIAL_CORE = /^@mui\/(material|system|utils|styled-engine|private-theming)$/;
+const NOT_SHIPPED = /\.(test|spec)\.|\.d\.ts$/;
 
 export function checkoutAt(cwd) {
   for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
     if (fs.existsSync(path.join(dir, 'vitest.shared.mts'))) {
-      const repo = Object.keys(REPOS).find((name) => fs.existsSync(path.join(dir, REPOS[name])));
-      if (repo) {
-        return { root: fs.realpathSync(dir), repo };
-      }
+      return fs.realpathSync(dir);
     }
     if (path.dirname(dir) === dir) {
       return null;
@@ -23,6 +20,28 @@ export function checkoutAt(cwd) {
 }
 
 export const viteOf = async () => import(createRequire(path.join(CLI_ROOT, 'package.json')).resolve('vite'));
+
+export async function loaderServer(root, options = {}) {
+  const { createServer } = await viteOf();
+  return createServer({ root, configFile: false, logLevel: 'silent', server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] }, ...options });
+}
+
+export const viteAlias = (entries) => entries.map(({ find, flags, replacement }) => ({ find: flags === undefined ? find : new RegExp(find, flags), replacement }));
+
+export const aliasCovers = (entries) => {
+  const alias = viteAlias(entries);
+  return (id) => alias.some(({ find }) => (typeof find === 'string' ? id === find || id.startsWith(`${find}/`) : find.test(id)));
+};
+
+export const materialSource = (entries) => entries.find(({ find }) => find === '@mui/material')?.replacement ?? null;
+
+export const checkoutJsx = (root, transformWithOxc, jsx = { runtime: 'automatic' }) => ({
+  name: 'mui-cli-checkout-jsx',
+  enforce: 'pre',
+  transform(code, id) {
+    return id.startsWith(root) && id.endsWith('.js') && !id.includes('/node_modules/') ? transformWithOxc(code, id, { lang: 'jsx', jsx }) : null;
+  },
+});
 
 const aliasFile = (root) => path.join(cacheRoot(), 'checkouts', `${contentHash(`${root}|${fs.readFileSync(path.join(root, 'vitest.shared.mts'), 'utf8')}`)}.json`);
 
@@ -34,8 +53,7 @@ export async function checkoutAlias(root) {
   if (fs.existsSync(cached)) {
     return JSON.parse(fs.readFileSync(cached, 'utf8'));
   }
-  const { createServer } = await viteOf();
-  const loader = await createServer({ root, configFile: false, logLevel: 'silent', server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] } });
+  const loader = await loaderServer(root);
   let alias;
   try {
     ({ alias } = await loader.ssrLoadModule(file));
@@ -52,22 +70,21 @@ export async function checkoutAlias(root) {
   return entries;
 }
 
-export const aliasCovers = (entries) => (id) =>
-  entries.some(({ find, flags }) => (flags === undefined ? id === find || id.startsWith(`${find}/`) : new RegExp(find, flags).test(id)));
-
-export function sourceStamp(root) {
+export function sourceStamp(entries) {
   const parts = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const file = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         walk(file);
-      } else {
+      } else if (!NOT_SHIPPED.test(entry.name)) {
         const { size, mtimeMs } = fs.statSync(file);
-        parts.push(`${path.relative(root, file)}:${size}:${mtimeMs}`);
+        parts.push(`${file}:${size}:${mtimeMs}`);
       }
     }
   };
-  MATERIAL_SOURCES.map((pkg) => path.join(root, 'packages', pkg, 'src')).filter((dir) => fs.existsSync(dir)).forEach(walk);
+  entries
+    .filter(({ find, replacement }) => typeof find === 'string' && MATERIAL_CORE.test(find) && fs.existsSync(replacement))
+    .forEach(({ replacement }) => walk(replacement));
   return contentHash(parts.join('\n'));
 }

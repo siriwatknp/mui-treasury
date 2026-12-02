@@ -1,23 +1,19 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkoutAlias, viteOf } from '../checkout.mjs';
+import { checkoutAlias, checkoutJsx, loaderServer, viteAlias, viteOf } from '../checkout.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SWAPS = [
-  [/\/mui-material\/src\/styles\/styled\.[jt]s$/, path.join(HERE, 'recorder.mjs')],
-  [/\/mui-material\/src\/utils\/memoTheme\.[jt]s$/, path.join(HERE, 'memo.mjs')],
-];
+const withoutExtension = (id) => id.replace(/\.[jt]sx?$/, '');
 
-export async function sourceLoader(root) {
-  const alias = (await checkoutAlias(root)).map(({ find, flags, replacement }) => ({ find: flags === undefined ? find : new RegExp(find, flags), replacement }));
-  const { createServer, transformWithOxc } = await viteOf();
-  const server = await createServer({
-    root,
-    configFile: false,
+export async function sourceLoader(root, muiDir) {
+  const swaps = new Map([
+    [path.join(muiDir, 'styles/styled'), path.join(HERE, 'recorder.mjs')],
+    [path.join(muiDir, 'utils/memoTheme'), path.join(HERE, 'memo.mjs')],
+  ]);
+  const { transformWithOxc } = await viteOf();
+  const server = await loaderServer(root, {
     logLevel: 'error',
-    server: { middlewareMode: true, hmr: false, watch: null },
-    optimizeDeps: { noDiscovery: true, include: [] },
-    resolve: { alias, extensions: ['.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json'] },
+    resolve: { alias: viteAlias(await checkoutAlias(root)), extensions: ['.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json'] },
     ssr: { noExternal: [/^@mui\//] },
     plugins: [
       {
@@ -25,17 +21,10 @@ export async function sourceLoader(root) {
         enforce: 'pre',
         async resolveId(source, importer, options) {
           const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
-          const swap = resolved && SWAPS.find(([pattern]) => pattern.test(resolved.id));
-          return swap ? swap[1] : resolved;
+          return (resolved && swaps.get(withoutExtension(resolved.id))) ?? resolved;
         },
       },
-      {
-        name: 'mui-cli-checkout-jsx',
-        enforce: 'pre',
-        transform(code, id) {
-          return id.startsWith(root) && id.endsWith('.js') && !id.includes('/node_modules/') ? transformWithOxc(code, id, { lang: 'jsx', jsx: { runtime: 'automatic' } }) : null;
-        },
-      },
+      checkoutJsx(root, transformWithOxc),
     ],
   });
   return { load: (file) => server.ssrLoadModule(file), close: () => server.close() };

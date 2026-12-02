@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { normalizePath, searchForWorkspaceRoot, transformWithOxc } from 'vite';
-import { aliasCovers, cachedAlias } from '../src/lib/checkout.mjs';
+import { aliasCovers, cachedAlias, checkoutJsx, materialSource, viteAlias } from '../src/lib/checkout.mjs';
 import { X_STYLED, xStyledProducts } from '../src/lib/xStyled.mjs';
 
 // Every Material UI entry a render may import, bundled in one pass up front: renders import components lazily, and
@@ -26,10 +26,10 @@ const requireMaterial = materialDir ? createRequire(path.join(materialDir, 'pack
 const materialInstall = materialDir?.split(`${path.sep}node_modules${path.sep}`)[0];
 const checkoutRoot = process.env.MUI_CLI_CHECKOUT_ROOT || null;
 const checkoutEntries = checkoutRoot ? cachedAlias(checkoutRoot).filter(({ replacement }) => fs.existsSync(replacement.split('$')[0])) : [];
-const sourceAlias = checkoutEntries.map(({ find, flags, replacement }) => ({ find: flags === undefined ? find : new RegExp(find, flags), replacement }));
+const sourceAlias = viteAlias(checkoutEntries);
 const fromSource = aliasCovers(checkoutEntries);
-const materialSource = checkoutEntries.find(({ find }) => find === '@mui/material')?.replacement;
-const sourceVersion = materialSource ? JSON.parse(fs.readFileSync(path.join(materialSource, '../package.json'), 'utf8')).version : null;
+const materialFolder = materialSource(checkoutEntries);
+const sourceVersion = materialFolder ? JSON.parse(fs.readFileSync(path.join(materialFolder, '../package.json'), 'utf8')).version : null;
 const [major, minor, patch, prerelease] = sourceVersion ? sourceVersion.split(/[.-]/) : [];
 const sourceDefines = {
   'process.env.NODE_ENV': JSON.stringify('development'),
@@ -78,13 +78,7 @@ const muiEntries = [...new Set(['@mui/material/styles', '@mui/material/SvgIcon',
 export default {
   plugins: [
     react(),
-    {
-      name: 'mui-cli-checkout-jsx',
-      enforce: 'pre',
-      transform(code, id) {
-        return checkoutRoot && id.startsWith(checkoutRoot) && id.endsWith('.js') && !id.includes('/node_modules/') ? transformWithOxc(code, id, { lang: 'jsx', jsx: { runtime: 'automatic', development: true } }) : null;
-      },
-    },
+    ...(checkoutRoot ? [checkoutJsx(checkoutRoot, transformWithOxc, { runtime: 'automatic', development: true })] : []),
     {
       name: 'mui-cli-generated-renders',
       enforce: 'pre',

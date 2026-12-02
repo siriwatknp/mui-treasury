@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { records } from './recorder.mjs';
 import { categoryOf } from './categories.mjs';
 import { buildGraph } from './graph.mjs';
+import { cachedAlias, materialSource } from '../checkout.mjs';
 import { sourceLoader } from './source.mjs';
 import { X_STYLED } from '../xStyled.mjs';
 
@@ -13,9 +14,9 @@ import { X_STYLED } from '../xStyled.mjs';
 const [root, outFile, product] = process.argv.slice(2);
 const requireFromRoot = createRequire(path.join(root, 'package.json'));
 const checkoutRoot = process.env.MUI_CLI_EXTRACT_CHECKOUT || null;
-const muiDir = checkoutRoot ? path.join(checkoutRoot, 'packages/mui-material/src') : path.dirname(requireFromRoot.resolve('@mui/material/package.json'));
+const muiDir = checkoutRoot ? materialSource(cachedAlias(checkoutRoot)) : path.dirname(requireFromRoot.resolve('@mui/material/package.json'));
 const muiVersion = JSON.parse(fs.readFileSync(path.join(checkoutRoot ? path.dirname(muiDir) : muiDir, 'package.json'), 'utf8')).version;
-const { load, close } = checkoutRoot ? await sourceLoader(checkoutRoot) : { load: (file) => import(pathToFileURL(file).href), close: async () => {} };
+const { load, close } = checkoutRoot ? await sourceLoader(checkoutRoot, muiDir) : { load: (file) => import(pathToFileURL(file).href), close: async () => {} };
 const ENTRY = checkoutRoot ? ['index.js', 'index.ts', 'index.tsx'] : ['index.mjs'];
 const x = product ? X_STYLED[product] : null;
 if (product && !x) {

@@ -67,7 +67,8 @@ export async function recordFor(build) {
     return null;
   }
   const fromSource = build.repo === 'material-ui';
-  const sources = fromSource ? (await import('./checkout.mjs')).sourceStamp(build.root) : fs.statSync(path.join(build.path, 'package.json')).mtimeMs;
+  const { checkoutAlias, sourceStamp } = await import('./checkout.mjs');
+  const sources = fromSource ? sourceStamp(await checkoutAlias(build.root)) : fs.statSync(path.join(build.path, 'package.json')).mtimeMs;
   const stamp = `${fs.realpathSync(CLI_ROOT)}|${build.path}|${build.version}|${sources}|${extractorCode()}`;
   const dir = path.join(recordsDir(), contentHash(stamp));
   const complete = (folder) => fs.existsSync(path.join(folder, 'graph.json'));

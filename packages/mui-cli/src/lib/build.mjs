@@ -119,10 +119,15 @@ export async function resolveBuild({ flag, cwd = process.cwd(), demoLink = null 
   if (chosen?.kind === 'cli') {
     return cliBuild();
   }
-  const checkout = !chosen || chosen.kind === 'checkout' ? checkoutAt(cwd) : null;
-  if (checkout) {
-    const material = checkout.repo === 'material-ui' ? path.join(checkout.root, 'packages/mui-material') : materialIn(checkout.root);
-    return { ...loaded('checkout', material), repo: checkout.repo, root: checkout.root };
+  const root = !chosen || chosen.kind === 'checkout' ? checkoutAt(cwd) : null;
+  if (root) {
+    const { checkoutAlias, materialSource } = await import('./checkout.mjs');
+    const entries = await checkoutAlias(root);
+    const source = materialSource(entries);
+    const repo = source ? 'material-ui' : entries.some(({ find }) => String(find).startsWith('@mui/x-')) ? 'mui-x' : null;
+    if (repo) {
+      return { ...loaded('checkout', source ? path.dirname(source) : materialIn(root)), repo, root };
+    }
   }
   if (chosen?.kind === 'checkout') {
     throw new Error(`--build checkout: ${path.resolve(cwd)} is not inside a material-ui or mui-x clone (a folder with vitest.shared.mts)`);
