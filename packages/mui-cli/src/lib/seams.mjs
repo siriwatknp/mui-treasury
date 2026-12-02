@@ -9,14 +9,12 @@ let materialDir = SHIPPED_MATERIAL;
 /** Material UI first, then every MUI X product with style rows: one layer per data dir. */
 const layers = (material = materialDir) => [material, ...xStyledProducts().map(xDataDir)];
 
-/** Read Material UI's style record from this folder (a build's recorded one), or the shipped one when null. */
 export function useRecord(dir) {
   materialDir = dir ?? SHIPPED_MATERIAL;
   seams = undefined;
   graphData = undefined;
 }
 
-/** The components this CLI's own release records, which its recipes cover. */
 export const shippedComponents = () => new Set(layers(SHIPPED_MATERIAL).flatMap((dir) => readJson(dir, 'graph.json').components));
 
 let seams;

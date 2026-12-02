@@ -16,7 +16,6 @@ const peerFolders = () => {
   return [...new Set(PEERS.map(folderOf))].join(path.delimiter);
 };
 
-/** Run the extractor on the @mui/material that resolves from `root`, or on an MUI X product's package. */
 export async function extract(root, { product, stdio = 'pipe' } = {}) {
   const { execFileSync } = await import('node:child_process');
   const os = await import('node:os');
@@ -34,7 +33,6 @@ export async function extract(root, { product, stdio = 'pipe' } = {}) {
   }
 }
 
-/** seams.json and graph.json from an extraction; a row keeps `verified` only while its value matches the one confirmed in `previous`. */
 export function recordFiles(data, previous = []) {
   const confirmed = new Map(previous.map((row) => [row.id, row]));
   for (const row of data.rows) {
@@ -52,7 +50,6 @@ const extractorStamp = () =>
     .map((file) => `${file}:${fs.statSync(path.join(EXTRACTOR, file)).mtimeMs}`)
     .join(',');
 
-/** The folder holding this build's style record (seams.json + graph.json), recorded on first use; null for the CLI's own copy, whose record ships. */
 export async function recordFor(build) {
   if (build.path === cliMaterial()) {
     return null;
@@ -76,7 +73,6 @@ export async function recordFor(build) {
   return dir;
 }
 
-/** Resolve this run's build and read its style record from here on. */
 export async function selectBuild(options) {
   const build = await resolveBuild(options);
   const { useRecord } = await import('./seams.mjs');

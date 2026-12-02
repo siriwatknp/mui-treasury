@@ -144,7 +144,6 @@ export function sweepDeadRuns(dir, pattern) {
   }
 }
 
-/** Move a finished temp folder into place; another run publishing the same folder first is fine once it is complete. */
 export function publishDir(temp, dir, complete) {
   try {
     fs.renameSync(temp, dir);
