@@ -256,10 +256,10 @@ function timingOf() {
  * One component: every case on the sheet. A whole theme (`why` set): only failing components listed; failing cases and every content case on the sheet.
  */
 async function runAll(program, targets, options, why = null) {
-  const capture = await captureOptions(options);
   if (options.props || options.state || options.expect) {
     throw new Error('--all checks every variant and state itself — drop --props / --state / --expect');
   }
+  const capture = await captureOptions(options);
   const { casesOf, familyCases, familyOf, mergeCases, plainRechecks, runCase, setApartPlainFailures, sheetHtml, shotDirFor } = await import('../lib/gate.mjs');
   const short = (c) => c.replace(/^Mui/, '');
   const family = why ? [] : (await Promise.all(targets.map(familyOf))).flat().filter((c, i, all) => !targets.includes(c) && all.indexOf(c) === i);
