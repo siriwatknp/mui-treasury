@@ -6,8 +6,6 @@ import { fileURLToPath } from 'node:url';
 import { xStyledProducts } from './xStyled.mjs';
 
 const PKG_ROOT = path.resolve(fileURLToPath(import.meta.url), '../../..');
-// the server's own code, the harness it serves, and what decides Vite's up-front bundle (a later re-bundle splits the
-// theme context): an edit to any of them (development, a data sync) is a new build key
 const RENDER_CODE = ['src/lib/renderServer.mjs', 'src/lib/renderEngine.mjs', 'src/lib/cache.mjs', 'src/lib/renders.mjs', 'src/lib/xFixtures.mjs', 'src/lib/xStyled.mjs', 'harness/capture-main.jsx', 'harness/annotations.jsx', 'harness/vite.config.mjs', 'data/material/renders.json', 'data/material/graph.json'];
 const LOCKFILES = ['pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'bun.lock', 'bun.lockb'];
 const UNUSED_DAYS = 7;
@@ -63,7 +61,13 @@ export function buildKey(hostRoot, materialDir = null) {
   return contentHash(`${fs.realpathSync(PKG_ROOT)}|${cliVersion()}|${lockfileStamp()}|${cacheRoot()}|${hostRoot}|${materialDir ?? ''}|${code}`);
 }
 
-const stale = (file) => Date.now() - fs.statSync(file).mtimeMs > UNUSED_DAYS * 24 * 60 * 60 * 1000;
+const stale = (file) => {
+  try {
+    return Date.now() - fs.statSync(file).mtimeMs > UNUSED_DAYS * 24 * 60 * 60 * 1000;
+  } catch {
+    return false;
+  }
+};
 const touch = (file) => {
   const now = new Date();
   fs.utimesSync(file, now, now);
@@ -74,12 +78,8 @@ export function pruneUnused() {
   for (const dir of [path.join(cacheRoot(), 'vite'), rendersDir()]) {
     for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
       const file = path.join(dir, name);
-      try {
-        if (!name.includes('.run.') && stale(file)) {
-          fs.rmSync(file, { recursive: true, force: true });
-        }
-      } catch {
-        // removed by another run meanwhile
+      if (!name.includes('.run.') && stale(file)) {
+        fs.rmSync(file, { recursive: true, force: true });
       }
     }
   }
@@ -118,8 +118,10 @@ export function viteCacheFor(build) {
         try {
           fs.renameSync(own, shared);
           return;
-        } catch {
-          // another engine published first
+        } catch (err) {
+          if (!fs.existsSync(shared)) {
+            throw err;
+          }
         }
       }
       fs.rmSync(own, { recursive: true, force: true });
