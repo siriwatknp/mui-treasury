@@ -1003,6 +1003,7 @@ function measureSnapshot(cfg) {
 }
 
 const SIDES_ORDER = ['right', 'left', 'top', 'bottom'];
+const ROOM_NEEDED = { left: 80, top: 50 };
 
 /**
  * Default label placement: fill every empty side before any side takes a second label. Height bars can only
@@ -1010,16 +1011,16 @@ const SIDES_ORDER = ['right', 'left', 'top', 'bottom'];
  * takes the least-used side it may use; on a tie, a band's own sides (no line across the component), then the nearest. A label sharing a side steps one
  * rung further out per earlier neighbour, a ladder of rails. Pinned (--routes) labels keep their route and count toward their side.
  */
-function spreadAcrossSides(entries, bounds) {
+function spreadAcrossSides(entries, bounds, room) {
   const used = { top: 0, right: 0, bottom: 0, left: 0 };
   entries.filter((e) => e.pinned).forEach((e) => {
     used[e.item.route.gutter] += 1;
   });
+  const onPage = (side) => !(side in ROOM_NEEDED) || room[side] >= ROOM_NEEDED[side];
   const allowed = (item) => {
-    if (item.kind === 'bound' && !item.outline) {
-      return item.measures === 'y' ? ['right', 'left'] : ['bottom', 'top'];
-    }
-    return SIDES_ORDER;
+    const sides = item.kind === 'bound' && !item.outline ? (item.measures === 'y' ? ['right', 'left'] : ['bottom', 'top']) : SIDES_ORDER;
+    const fitting = sides.filter(onPage);
+    return fitting.length ? fitting : sides;
   };
   const centre = (item) => {
     const box = item.kind === 'bound' ? item.box : item.bands[0];
@@ -1085,10 +1086,10 @@ function sceneInk(stage, demo) {
     .filter((r) => r.width >= 2 && r.height >= 2 && !(r.width >= innerWidth && r.height >= innerHeight));
 }
 
-/** The bounds grown over the scene content next to them, so rails and labels go around it, not across it. */
-function aroundScene(bounds, stage, ink) {
+/** The target grown over the scene content next to it, so rails and labels go around that content, not across it. */
+function aroundScene(target, stage, ink) {
   const origin = stage.getBoundingClientRect();
-  let box = { left: bounds.x + origin.left, top: bounds.y + origin.top, right: bounds.x + origin.left + bounds.width, bottom: bounds.y + origin.top + bounds.height };
+  let box = { left: target.left, top: target.top, right: target.right, bottom: target.bottom };
   const near = (r) => r.left < box.right + NEARBY && r.right > box.left - NEARBY && r.top < box.bottom + NEARBY && r.bottom > box.top - NEARBY;
   const inside = (r) => r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom;
   for (let grew = true; grew; ) {
@@ -1170,10 +1171,16 @@ async function drawAnnotations({ stage, demo, component }, cfg) {
   const absences = picked.map(absenceOf);
   const absent = absences.length > 0 && absences.every(Boolean) ? absences[0] : null;
   const resolved = sampled.map((claim) => ({ claim, ...resolveClaims(stage, demo, [claim]) }));
-  const bounds = resolved[0]?.bounds && aroundScene(resolved[0].bounds, stage, sceneInk(stage, demo));
-  const items = spreadAcrossSides(resolved.flatMap(({ claim, items: drawn }) => drawn.map((item) => ({ item, pinned: Boolean(claim.pinned) }))), bounds);
+  const target = picked.find(Boolean);
+  const bounds = target ? aroundScene(target.getBoundingClientRect(), stage, sceneInk(stage, demo)) : resolved[0]?.bounds;
+  const origin = stage.getBoundingClientRect();
+  const room = bounds ? { left: origin.left + bounds.x, top: origin.top + bounds.y } : { left: Infinity, top: Infinity };
+  const items = spreadAcrossSides(resolved.flatMap(({ claim, items: drawn }) => drawn.map((item) => ({ item, pinned: Boolean(claim.pinned) }))), bounds, room);
   const overlay = document.createElement('div');
   overlay.style.cssText = 'position:absolute;inset:0;pointer-events:none;';
+  if (bounds) {
+    overlay.dataset.annotateFrame = JSON.stringify({ left: origin.left + bounds.x, top: origin.top + bounds.y, right: origin.left + bounds.x + bounds.width, bottom: origin.top + bounds.y + bounds.height });
+  }
   stage.appendChild(overlay);
   rootOf(overlay).render(<Annotate items={items} bounds={bounds} scheme={scheme} />);
   await settleCommit([overlay]);

@@ -63,20 +63,32 @@ export function helpersFor(page) {
       await page.locator(selector).screenshot({ path: outPath });
       return outPath;
     },
-    screenshotDrawn: async (selector, outPath, margin = 12) => {
-      await page.locator(selector).scrollIntoViewIfNeeded();
+    screenshotDrawn: async (selector, outPath, margin = 24) => {
       const clip = await page.evaluate(
         ({ sel, m }) => {
-          const rects = [...document.querySelector(sel).querySelectorAll('*')]
-            .map((el) => el.getBoundingClientRect())
-            .filter((r) => r.width > 0 && r.height > 0);
+          const overlay = document.querySelector(sel).querySelector('[data-annotate-frame]');
+          const frame = JSON.parse(overlay.dataset.annotateFrame);
+          const marks = [...overlay.querySelectorAll('svg *')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 || r.height > 0);
+          const rects = [frame, ...marks.map((r) => ({ left: r.left - 1, top: r.top - 1, right: r.right + 1, bottom: r.bottom + 1 }))];
           const x = Math.max(0, Math.floor(Math.min(...rects.map((r) => r.left)) - m));
           const y = Math.max(0, Math.floor(Math.min(...rects.map((r) => r.top)) - m));
           return { x, y, width: Math.ceil(Math.max(...rects.map((r) => r.right)) + m) - x, height: Math.ceil(Math.max(...rects.map((r) => r.bottom)) + m) - y };
         },
         { sel: selector, m: margin },
       );
-      await page.screenshot({ path: outPath, clip });
+      const viewport = page.viewportSize();
+      const needed = { width: Math.max(viewport.width, clip.x + clip.width), height: Math.max(viewport.height, clip.y + clip.height) };
+      const grow = needed.width > viewport.width || needed.height > viewport.height;
+      if (grow) {
+        await page.setViewportSize(needed);
+      }
+      try {
+        await page.screenshot({ path: outPath, clip });
+      } finally {
+        if (grow) {
+          await page.setViewportSize(viewport);
+        }
+      }
       return outPath;
     },
     /** Put the current render in a state the way a user would: steps of { click | dblclick | hover: selector, nth? }, { tab: true }, { down | up: true }, { settle: selector }, { emulate: { touch?, print?, features?, width? } }. */

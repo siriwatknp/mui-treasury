@@ -83,7 +83,7 @@ for (const build of BUILDS) {
     assert.equal(label(chip.data, 'bound', 'y'), '22px');
   });
 
-  test(name('4. a popup at the page edge is framed with a margin'), { todo: 'step 2 (scene measurement)' }, async () => {
+  test(name('4. a popup at the page edge is framed with a margin'), async () => {
     const r = annotate('MenuItem');
     assert.equal(r.status, 0, r.out);
     assert.deepEqual(await inkOnEdges(r.data.shot, 8), { top: 0, right: 0, bottom: 0, left: 0 });
