@@ -3,20 +3,18 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cacheRoot, publishDir } from './cache.mjs';
+import { checkoutAt } from './checkout.mjs';
 
 const CLI_ROOT = path.resolve(fileURLToPath(import.meta.url), '../../..');
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const PINNED_PR_BUILD = /^https:\/\/pkg\.pr\.new\/(?:[\w.-]+\/)*@mui\/material@([0-9a-f]{7,40})$/;
 
-const BUILD_USAGE = 'project, cli, an exact version (9.3.0) or a pkg.pr.new link pinned to a commit (https://pkg.pr.new/mui/material-ui/@mui/material@4db06d1)';
+const BUILD_USAGE = 'project, cli, checkout, an exact version (9.3.0) or a pkg.pr.new link pinned to a commit (https://pkg.pr.new/mui/material-ui/@mui/material@4db06d1)';
 
 export function parseBuild(input, source = '--build') {
   const value = String(input ?? '').trim();
-  if (value === 'project' || value === 'cli') {
+  if (value === 'project' || value === 'cli' || value === 'checkout') {
     return { kind: value };
-  }
-  if (value === 'checkout') {
-    throw new Error(`${source} checkout: checkout builds are not supported yet`);
   }
   if (EXACT_VERSION.test(value)) {
     return { kind: 'version', spec: `@mui/material@${value}`, label: value, folder: value };
@@ -120,6 +118,14 @@ export async function resolveBuild({ flag, cwd = process.cwd(), demoLink = null 
   }
   if (chosen?.kind === 'cli') {
     return cliBuild();
+  }
+  const checkout = !chosen || chosen.kind === 'checkout' ? checkoutAt(cwd) : null;
+  if (checkout) {
+    const material = checkout.repo === 'material-ui' ? path.join(checkout.root, 'packages/mui-material') : materialIn(checkout.root);
+    return { ...loaded('checkout', material), repo: checkout.repo, root: checkout.root };
+  }
+  if (chosen?.kind === 'checkout') {
+    throw new Error(`--build checkout: ${path.resolve(cwd)} is not inside a material-ui or mui-x clone (a folder with vitest.shared.mts)`);
   }
   const project = materialIn(cwd);
   if (project) {

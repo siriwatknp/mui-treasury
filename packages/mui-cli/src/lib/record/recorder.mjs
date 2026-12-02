@@ -1,4 +1,4 @@
-export const records = [];
+export const records = (globalThis.__muiCliRecords ??= []);
 
 export const rootShouldForwardProp = (prop) => !['ownerState', 'theme', 'sx', 'as', 'classes'].includes(prop);
 export const slotShouldForwardProp = (prop) => !['ownerState', 'theme', 'sx', 'as'].includes(prop);

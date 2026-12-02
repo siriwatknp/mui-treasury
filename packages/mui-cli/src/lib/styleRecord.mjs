@@ -89,6 +89,10 @@ export async function recordFor(build) {
 
 export async function selectBuild(options) {
   const build = await resolveBuild(options);
+  if (build.kind === 'checkout') {
+    const { aliasCovers, checkoutAlias } = await import('./checkout.mjs');
+    (await import('./renders.mjs')).useSourcePackages(aliasCovers(await checkoutAlias(build.root)));
+  }
   const { useRecord } = await import('./seams.mjs');
   try {
     useRecord(await recordFor(build));
