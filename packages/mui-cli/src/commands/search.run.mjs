@@ -28,6 +28,7 @@ function score(tokens, row, fns) {
 }
 
 export async function run(program, words, options) {
+  await (await import('../lib/styleRecord.mjs')).selectBuild({ flag: options.build });
   const { rows, fns } = loadSeams();
   const tokens = words.join(' ').toLowerCase().split(/\s+/).filter(Boolean);
   const results = rows

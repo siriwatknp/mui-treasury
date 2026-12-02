@@ -67,7 +67,7 @@ export function buildGraph({ muiDir, rows, names }) {
     const candidates = [...new Set((rootRows.length ? rootRows : own.filter((r) => r.internal).slice(0, 1)).map((r) => r.element))];
     const ext = candidates.map(nameOf).find(Boolean) ?? null;
     const dir = name.replace(/^Mui/, '');
-    const entry = [path.join(muiDir, dir, `${dir}.mjs`), path.join(muiDir, 'internal', `${dir}.mjs`)].find((f) => fs.existsSync(f));
+    const entry = [path.join(muiDir, dir, `${dir}.mjs`), path.join(muiDir, `Unstable_${dir}`, `${dir}.mjs`), path.join(muiDir, 'internal', `${dir}.mjs`)].find((f) => fs.existsSync(f));
     const composes = entry ? [...composesOf(entry)].filter((c) => c !== name && c !== ext).sort() : [];
     const fontToken = own.find((r) => r.prop === 'fontSize' && !r.matcher && !r.selector.length && r.token?.startsWith('typography.') && r.slot === 'root')
       ?? own.find((r) => r.prop === 'fontSize' && !r.matcher && !r.selector.length && r.token?.startsWith('typography.'));

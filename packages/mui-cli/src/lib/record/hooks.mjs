@@ -1,4 +1,6 @@
 const RECORDER = new URL('./recorder.mjs', import.meta.url).href;
+const CLI_PACKAGE = new URL('../../../package.json', import.meta.url).href;
+const FROM_CLI = /^(react|react-dom|react-is|@emotion\/[\w-]+)(\/|$)/;
 const MEMO = new URL('./memo.mjs', import.meta.url).href;
 
 // MUI X styles some slots with @mui/system's styled; recorded only for an X extraction so Material UI's rows don't change
@@ -11,7 +13,12 @@ const GRID_HOOKS = {
 };
 
 export async function resolve(specifier, context, next) {
-  const result = await next(specifier, context);
+  const result = await next(specifier, context).catch((err) => {
+    if (err.code === 'ERR_MODULE_NOT_FOUND' && FROM_CLI.test(specifier)) {
+      return next(specifier, { ...context, parentURL: CLI_PACKAGE });
+    }
+    throw err;
+  });
   if (/\/@mui\/material\/styles\/styled\.mjs$/.test(result.url) || (X && /\/@mui\/system\/styled\/styled\.mjs$/.test(result.url))) {
     return { url: RECORDER, shortCircuit: true };
   }

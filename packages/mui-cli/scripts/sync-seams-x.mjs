@@ -1,13 +1,10 @@
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { extract } from '../src/lib/styleRecord.mjs';
 import { X_STYLED, xDataDir } from '../src/lib/xStyled.mjs';
 import { ROOT, installedVersion, readPins } from './lib/pins.mjs';
 
 // `pnpm sync-seams-x [product…]` — style rows of MUI X products, extracted by running their style code like sync-seams
-const HERE = path.dirname(fileURLToPath(import.meta.url));
 const products = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(X_STYLED);
 
 for (const product of products) {
@@ -25,13 +22,7 @@ for (const product of products) {
   if (missingTiers.length) {
     console.warn(`sync-seams-x ${product}: ${missingTiers.join(', ')} not installed — their slots are left out`);
   }
-  const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'seams-x-')), 'extracted.json');
-  execFileSync(process.execPath, ['--import', path.join(HERE, 'lib/extract/register.mjs'), path.join(HERE, 'lib/extract/extract.mjs'), ROOT, tmp, product], {
-    stdio: 'inherit',
-    env: { ...process.env, MUI_CLI_EXTRACT_X: '1' },
-  });
-  const data = JSON.parse(fs.readFileSync(tmp, 'utf8'));
-  fs.rmSync(path.dirname(tmp), { recursive: true, force: true });
+  const data = extract(ROOT, { product, stdio: 'inherit' });
   if (data.$source.x !== pin) {
     throw new Error(`extracted ${pkg}@${data.$source.x} but versions.json pins ${pin}`);
   }

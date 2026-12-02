@@ -1,20 +1,13 @@
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { withCapture } from '../src/lib/capture.mjs';
 import { DATA_DIR } from '../src/lib/data.mjs';
 import { generatedUrl } from '../src/lib/renders.mjs';
+import { extract } from '../src/lib/styleRecord.mjs';
 import { ROOT, installedVersion } from './lib/pins.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(DATA_DIR, 'material/seams.json');
-const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'seams-')), 'extracted.json');
-
-execFileSync(process.execPath, ['--import', path.join(HERE, 'lib/extract/register.mjs'), path.join(HERE, 'lib/extract/extract.mjs'), ROOT, tmp], { stdio: 'inherit' });
-const data = JSON.parse(fs.readFileSync(tmp, 'utf8'));
-fs.rmSync(path.dirname(tmp), { recursive: true, force: true });
+const data = extract(ROOT, { stdio: 'inherit' });
 if (data.$source.mui !== installedVersion('@mui/material')) {
   throw new Error(`extracted ${data.$source.mui} but ${installedVersion('@mui/material')} is installed`);
 }

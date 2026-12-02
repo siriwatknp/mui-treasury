@@ -68,8 +68,8 @@ export async function run(program, names, options) {
     throw new Error('diff needs --theme <file> (the theme to inspect)');
   }
   const themeFile = path.resolve(options.theme);
+  const build = await (await import('../lib/styleRecord.mjs')).selectBuild({ flag: options.build });
   const { byComponent } = await loadSeams();
-  const build = await (await import('../lib/build.mjs')).resolveBuild({ flag: options.build });
   const baseline = baselineFor(themeFile, options.against);
   const { fontsForTheme } = await import('../lib/fonts.mjs');
   const fonts = [...new Map([...(await fontsForTheme(themeFile, options)), ...(baseline.file ? await fontsForTheme(baseline.file, options) : [])].map((f) => [f.file, f])).values()];

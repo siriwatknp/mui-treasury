@@ -117,7 +117,7 @@ for (const build of BUILDS) {
       assert.deepEqual(pinned.data.collisions.labelOverComponent, ['16px']);
     });
 
-    test(name('5. the style record comes from this build'), { todo: 'step 4 (style records per build): component does not take a build yet' }, () => {
+    test(name('5. the style record comes from this build'), () => {
       assert.ok(recordedSlots('Menu2Item', ...build.args).has('root'));
     });
 

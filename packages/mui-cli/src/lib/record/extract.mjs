@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { records } from './recorder.mjs';
 import { categoryOf } from './categories.mjs';
 import { buildGraph } from './graph.mjs';
-import { X_STYLED } from '../../../src/lib/xStyled.mjs';
+import { X_STYLED } from '../xStyled.mjs';
 
 // product: an MUI X product (data-grid) — its package's styles only, recorded with @mui/system's styled too (hooks.mjs)
 const [root, outFile, product] = process.argv.slice(2);
@@ -43,7 +43,7 @@ for (const entry of entries) {
   }
 }
 if (!records.length) {
-  throw new Error('recorded 0 styled() calls — @mui/material moved styles/styled.mjs or utils/memoTheme.mjs; update scripts/lib/extract/hooks.mjs');
+  throw new Error('recorded 0 styled() calls — @mui/material moved styles/styled.mjs or utils/memoTheme.mjs; update src/lib/record/hooks.mjs');
 }
 
 const { createTheme } = await import(pathToFileURL(path.join(muiDir, 'styles/index.mjs')).href);
@@ -103,9 +103,16 @@ const ownerStateCandidates = (style) => {
 const asOwnerState = (matcher) => Object.fromEntries(Object.entries(matcher).map(([k, v]) => [k, v === '@fn' ? () => {} : v]));
 const slotName = (slot) => (slot ? slot.charAt(0).toLowerCase() + slot.slice(1) : null);
 const elementName = (tag) => (typeof tag === 'string' ? tag : (tag?.displayName ?? tag?.name ?? tag?.render?.name ?? 'component'));
+for (const rec of records) {
+  const inner = rec.tag?.recorded;
+  if (rec.name && inner && !inner.name) {
+    rec.styles = [...inner.styles, ...rec.styles];
+    rec.tag = inner.tag;
+  }
+}
 const named = records.filter((rec) => rec.name && (!x || x.keys.includes(rec.name)));
 if (x && !named.length) {
-  throw new Error(`recorded no ${x.keys.join('/')} styled() calls — ${x.package} moved its styled imports; update scripts/lib/extract/hooks.mjs`);
+  throw new Error(`recorded no ${x.keys.join('/')} styled() calls — ${x.package} moved its styled imports; update src/lib/record/hooks.mjs`);
 }
 const shared = new Set(
   Object.entries(Object.groupBy(named, (rec) => `${rec.name}|${rec.slot}`))
@@ -226,7 +233,7 @@ const components = [...new Set(named.map((rec) => rec.name))].sort();
 const graph = buildGraph({ muiDir: xDir ?? muiDir, rows, names: components });
 
 const routeFailures = [];
-for (const rec of named.filter((r) => r.slot === 'Root' && typeof r.overridesResolver === 'function')) {
+for (const rec of named.filter((r) => /^root$/i.test(r.slot ?? '') && typeof r.overridesResolver === 'function')) {
   let resolved;
   try {
     const anyState = new Proxy({}, { get: (_, key) => (typeof key === 'string' ? 'placeholder' : undefined) });
