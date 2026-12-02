@@ -60,8 +60,10 @@ const extractorCode = () =>
     .map((file) => fs.readFileSync(file, 'utf8'))
     .join('\0');
 
+const shippedVersion = () => JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'material/graph.json'), 'utf8')).$source.mui;
+
 export async function recordFor(build) {
-  if (build.path === cliMaterial()) {
+  if (build.path === cliMaterial() && build.version === shippedVersion()) {
     return null;
   }
   const stamp = `${fs.realpathSync(CLI_ROOT)}|${build.path}|${build.version}|${fs.statSync(path.join(build.path, 'package.json')).mtimeMs}|${extractorCode()}`;

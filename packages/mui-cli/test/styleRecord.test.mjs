@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cliMaterial } from '../src/lib/build.mjs';
 import { loadSeams } from '../src/lib/seams.mjs';
-import { extract, selectBuild } from '../src/lib/styleRecord.mjs';
+import { extract, recordFor, selectBuild } from '../src/lib/styleRecord.mjs';
 
 const MATERIAL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../data/material');
 const shipped = (file) => JSON.parse(fs.readFileSync(path.join(MATERIAL, file), 'utf8'));
@@ -35,4 +35,21 @@ test('a build whose style record cannot be recorded falls back to the shipped re
   const build = await selectBuild({ cwd: project });
   assert.equal(build.kind, 'project');
   assert.equal(loadSeams().$source.mui, shipped('seams.json').$source.mui);
+});
+
+test('the CLI copy reads the shipped record only while it is the version that record describes', async (t) => {
+  const xdg = fs.mkdtempSync(path.join(os.tmpdir(), 'record-cli-copy-'));
+  const before = process.env.XDG_CACHE_HOME;
+  process.env.XDG_CACHE_HOME = xdg;
+  t.after(() => {
+    if (before === undefined) {
+      delete process.env.XDG_CACHE_HOME;
+    } else {
+      process.env.XDG_CACHE_HOME = before;
+    }
+  });
+  const shippedBuild = { kind: 'cli', version: shipped('graph.json').$source.mui, path: cliMaterial() };
+  assert.equal(await recordFor(shippedBuild), null);
+  const installedBeside = await recordFor({ ...shippedBuild, kind: 'project', version: '9.3.0' });
+  assert.ok(fs.existsSync(path.join(installedBeside, 'graph.json')), installedBeside);
 });
