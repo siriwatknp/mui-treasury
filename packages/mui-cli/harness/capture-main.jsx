@@ -1080,7 +1080,6 @@ const NEARBY = 72;
 const hit = (a, b, pad = 0) => a.left < b.right + pad && b.left < a.right + pad && a.top < b.bottom + pad && b.top < a.bottom + pad;
 const unionOf = (rects) => ({ left: Math.min(...rects.map((r) => r.left)), top: Math.min(...rects.map((r) => r.top)), right: Math.max(...rects.map((r) => r.right)), bottom: Math.max(...rects.map((r) => r.bottom)) });
 
-/** Everything the render painted on the page, wherever it landed: not the stage's own chrome, not a full-page backdrop. */
 function sceneInk(stage, demo) {
   const chrome = (el) => el.id === 'mount' || el === stage || (stage.contains(el) && !demo.contains(el));
   return Array.from(document.body.querySelectorAll('*')).flatMap((el) => {
@@ -1090,7 +1089,6 @@ function sceneInk(stage, demo) {
   });
 }
 
-/** The target grown over the scene content next to it, so rails and labels go around that content, not across it. */
 function aroundScene(target, ink) {
   let box = unionOf([target]);
   let rest = ink;
