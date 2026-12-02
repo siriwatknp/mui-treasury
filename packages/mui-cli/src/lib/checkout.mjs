@@ -26,6 +26,8 @@ export async function loaderServer(root, options = {}) {
   return createServer({ root, configFile: false, logLevel: 'silent', server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] }, ...options });
 }
 
+export const existingEntries = (entries) => entries.filter(({ replacement }) => fs.existsSync(replacement.split('$')[0]));
+
 export const viteAlias = (entries) => entries.map(({ find, flags, replacement }) => ({ find: flags === undefined ? find : new RegExp(find, flags), replacement }));
 
 export const aliasCovers = (entries) => {
@@ -39,7 +41,8 @@ export const checkoutJsx = (root, transformWithOxc, jsx = { runtime: 'automatic'
   name: 'mui-cli-checkout-jsx',
   enforce: 'pre',
   transform(code, id) {
-    return id.startsWith(root) && id.endsWith('.js') && !id.includes('/node_modules/') ? transformWithOxc(code, id, { lang: 'jsx', jsx }) : null;
+    const file = id.split('?')[0];
+    return file.startsWith(`${root}/`) && file.endsWith('.js') && !file.includes('/node_modules/') ? transformWithOxc(code, file, { lang: 'jsx', jsx }) : null;
   },
 });
 

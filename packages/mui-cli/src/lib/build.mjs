@@ -122,11 +122,20 @@ export async function resolveBuild({ flag, cwd = process.cwd(), demoLink = null 
   const root = !chosen || chosen.kind === 'checkout' ? checkoutAt(cwd) : null;
   if (root) {
     const { checkoutAlias, materialSource } = await import('./checkout.mjs');
-    const entries = await checkoutAlias(root);
+    const entries = await checkoutAlias(root).catch((err) => {
+      if (chosen?.kind === 'checkout') {
+        throw err;
+      }
+      return [];
+    });
     const source = materialSource(entries);
     const repo = source ? 'material-ui' : entries.some(({ find }) => String(find).startsWith('@mui/x-')) ? 'mui-x' : null;
     if (repo) {
-      return { ...loaded('checkout', source ? path.dirname(source) : materialIn(root)), repo, root };
+      const material = source ? path.dirname(source) : materialIn(root);
+      if (!material) {
+        throw new Error(`${root} is a mui-x clone whose @mui/material is not installed: run pnpm install there`);
+      }
+      return { ...loaded('checkout', material), repo, root };
     }
   }
   if (chosen?.kind === 'checkout') {

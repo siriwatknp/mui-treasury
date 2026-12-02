@@ -114,3 +114,18 @@ test('a vitest.shared.mts without the alias export fails naming the file', async
   const root = fakeCheckout(() => 'export const somethingElse = 1;\n');
   await assert.rejects(checkoutAlias(root), /vitest\.shared\.mts no longer exports `alias`/);
 });
+
+test('a vitest.shared.mts that is not a material-ui or mui-x alias leaves the project build in charge', async (t) => {
+  cacheAt(t, folder('xdg'));
+  const monorepo = projectWith('9.0.0');
+  fs.writeFileSync(path.join(monorepo, 'vitest.shared.mts'), 'export default { test: {} };\n');
+  assert.equal((await resolveBuild({ cwd: monorepo })).kind, 'project');
+  await assert.rejects(resolveBuild({ cwd: monorepo, flag: 'checkout' }), /vitest\.shared\.mts no longer exports `alias`/);
+});
+
+test('a mui-x clone without its @mui/material installed says to install it', async (t) => {
+  cacheAt(t, folder('xdg'));
+  const root = folder('mui-x');
+  fs.writeFileSync(path.join(root, 'vitest.shared.mts'), `export const alias = [{ find: '@mui/x-data-grid', replacement: '${root}/packages/x-data-grid/src' }];\n`);
+  await assert.rejects(resolveBuild({ cwd: root }), /is a mui-x clone whose @mui\/material is not installed: run pnpm install there/);
+});

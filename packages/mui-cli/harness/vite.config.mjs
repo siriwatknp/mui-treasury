@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { normalizePath, searchForWorkspaceRoot, transformWithOxc } from 'vite';
-import { aliasCovers, cachedAlias, checkoutJsx, materialSource, viteAlias } from '../src/lib/checkout.mjs';
+import { aliasCovers, cachedAlias, checkoutJsx, existingEntries, materialSource, viteAlias } from '../src/lib/checkout.mjs';
 import { X_STYLED, xStyledProducts } from '../src/lib/xStyled.mjs';
 
 // Every Material UI entry a render may import, bundled in one pass up front: renders import components lazily, and
@@ -25,12 +25,16 @@ const ONE_COPY = /^@mui\/(material|system|utils|styled-engine|private-theming|ty
 const requireMaterial = materialDir ? createRequire(path.join(materialDir, 'package.json')) : null;
 const materialInstall = materialDir?.split(`${path.sep}node_modules${path.sep}`)[0];
 const checkoutRoot = process.env.MUI_CLI_CHECKOUT_ROOT || null;
-const checkoutEntries = checkoutRoot ? cachedAlias(checkoutRoot).filter(({ replacement }) => fs.existsSync(replacement.split('$')[0])) : [];
+const checkoutEntries = checkoutRoot ? existingEntries(cachedAlias(checkoutRoot)) : [];
 const sourceAlias = viteAlias(checkoutEntries);
 const fromSource = aliasCovers(checkoutEntries);
 const materialFolder = materialSource(checkoutEntries);
+const sourceIndexes = checkoutEntries
+  .filter(({ find, replacement }) => typeof find === 'string' && find.startsWith('@mui/') && !replacement.includes('node_modules'))
+  .flatMap(({ replacement }) => ['index.js', 'index.ts', 'index.tsx'].map((file) => path.join(replacement, file)).filter((file) => fs.existsSync(file)).slice(0, 1));
 const sourceVersion = materialFolder ? JSON.parse(fs.readFileSync(path.join(materialFolder, '../package.json'), 'utf8')).version : null;
-const [major, minor, patch, prerelease] = sourceVersion ? sourceVersion.split(/[.-]/) : [];
+const [release, prerelease] = sourceVersion ? sourceVersion.split(/-(.*)/) : [];
+const [major, minor, patch] = release ? release.split('.') : [];
 const sourceDefines = {
   'process.env.NODE_ENV': JSON.stringify('development'),
   ...(sourceVersion && {
@@ -78,7 +82,7 @@ const muiEntries = [...new Set(['@mui/material/styles', '@mui/material/SvgIcon',
 export default {
   plugins: [
     react(),
-    ...(checkoutRoot ? [checkoutJsx(checkoutRoot, transformWithOxc, { runtime: 'automatic', development: true })] : []),
+    ...(checkoutRoot ? [checkoutJsx(normalizePath(checkoutRoot), transformWithOxc, { runtime: 'automatic', development: true })] : []),
     {
       name: 'mui-cli-generated-renders',
       enforce: 'pre',
@@ -112,7 +116,7 @@ export default {
   // the docs' static files the demos reference (avatars, card images), shipped by sync-compositions
   publicDir: path.resolve(fileURLToPath(import.meta.url), '../../data/material/public'),
   optimizeDeps: {
-    ...(checkoutRoot ? { rolldownOptions: { moduleTypes: { '.js': 'jsx' } } } : {}),
+    ...(checkoutRoot ? { rolldownOptions: { moduleTypes: { '.js': 'jsx' } }, entries: ['capture.html', ...sourceIndexes] } : {}),
     include: ['prop-types', 'react-is', 'hoist-non-react-statics', 'react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', ...new Set(muiEntries)],
   },
   server: {
