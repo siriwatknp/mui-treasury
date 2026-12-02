@@ -80,13 +80,13 @@ async function importThemeModule(file) {
     throw new Error(`no such file: ${file}`);
   }
   const made = [];
-  let importPath = abs;
-  if (TS.test(abs)) {
-    const dir = path.join(cacheRoot(), 'theme-modules');
-    fs.mkdirSync(dir, { recursive: true });
-    importPath = await stripToCache(abs, dir, made);
-  }
   try {
+    let importPath = abs;
+    if (TS.test(abs)) {
+      const dir = path.join(cacheRoot(), 'theme-modules');
+      fs.mkdirSync(dir, { recursive: true });
+      importPath = await stripToCache(abs, dir, made);
+    }
     const mod = await import(`${pathToFileURL(importPath).href}?t=${Date.now()}`);
     if (!mod.default || typeof mod.default !== 'object') {
       throw new Error(`--theme file must default-export a theme options object: ${file}`);

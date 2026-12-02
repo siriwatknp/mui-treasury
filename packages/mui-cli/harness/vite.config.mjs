@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
-import { searchForWorkspaceRoot } from 'vite';
+import { normalizePath, searchForWorkspaceRoot } from 'vite';
 import { X_STYLED, xStyledProducts } from '../src/lib/xStyled.mjs';
 
 // Every Material UI entry a render may import, bundled in one pass up front: renders import components lazily, and
@@ -17,6 +17,7 @@ const CLI_ROOT = path.resolve(fileURLToPath(import.meta.url), '../..');
 const materialDir = process.env.MUI_CLI_MATERIAL_DIR || null;
 const rendersDir = process.env.MUI_CLI_RENDERS_DIR;
 const cliWritten = [rendersDir, process.env.MUI_CLI_DEMOS_DIR].filter(Boolean);
+const cliWrittenPrefixes = cliWritten.map((dir) => `${normalizePath(dir)}/`);
 const isBare = (id) => !id.startsWith('.') && !id.startsWith('/') && !id.startsWith('\0') && !/^[a-z]+:/.test(id);
 const MATERIAL_CORE = /^@mui\/(material|system|utils|styled-engine|private-theming|types|core-downloads-tracker)(\/|$)/;
 const ONE_COPY = /^@mui\/(material|system|utils|styled-engine|private-theming|types|core-downloads-tracker|icons-material)(\/|$)/;
@@ -64,7 +65,7 @@ export default {
         if (id.startsWith('/_renders/')) {
           return path.join(rendersDir, id.slice('/_renders/'.length));
         }
-        if (isBare(id) && cliWritten.some((dir) => importer?.startsWith(dir))) {
+        if (isBare(id) && importer && cliWrittenPrefixes.some((prefix) => normalizePath(importer).startsWith(prefix))) {
           return this.resolve(id, path.join(CLI_ROOT, 'package.json'), { ...options, skipSelf: true });
         }
         return null;
@@ -93,7 +94,7 @@ export default {
   server: {
     // theme files are not Vite's to watch: the render engine drops their modules and reloads a page between renders
     // (renderEngine `ready`); a Vite reload could land in the middle of one
-    watch: { ignored: (process.env.MUI_CLI_THEME_DIR ? process.env.MUI_CLI_THEME_DIR.split(path.delimiter) : []).map((dir) => `${dir}/**`) },
+    watch: { ignored: [...(process.env.MUI_CLI_THEME_DIR ? process.env.MUI_CLI_THEME_DIR.split(path.delimiter) : []), ...cliWritten, process.env.MUI_CLI_VITE_CACHE].filter(Boolean).map((dir) => `${dir}/**`) },
     fs: {
       // /@fs/ + raw-file serves: package root, the host project and its workspace root (peer deps and the
       // font packages --font names live there; pnpm keeps them in the workspace root's store), and the --theme dir

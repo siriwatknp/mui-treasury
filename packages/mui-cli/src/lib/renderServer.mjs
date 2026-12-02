@@ -26,6 +26,14 @@ async function shutdown() {
   process.exit(0);
 }
 
+const ownsLock = () => {
+  try {
+    return JSON.parse(fs.readFileSync(lockFile, 'utf8')).pid === process.pid;
+  } catch {
+    return false;
+  }
+};
+
 const touch = () => {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
@@ -63,6 +71,9 @@ const handlers = {
     sessions.delete(id);
     if (session) {
       await engine.release(session);
+    }
+    if (!sessions.size && !ownsLock()) {
+      setTimeout(shutdown, 10);
     }
     return { closed: true };
   },

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { resolveToken } from '../lib/aliases.mjs';
-import { runTag } from '../lib/cache.mjs';
+import { runTag, sweepDeadRuns } from '../lib/cache.mjs';
 import { jsonOut } from '../lib/json.mjs';
 import { longhandsOf } from '../lib/match.mjs';
 import { loadSeams } from '../lib/seams.mjs';
@@ -25,6 +25,7 @@ function baselineFor(themeFile, against) {
   try {
     const prefix = git(dir, 'rev-parse', '--show-prefix').trim();
     const source = git(dir, 'show', `HEAD:${prefix}${path.basename(themeFile)}`);
+    sweepDeadRuns(dir, /^\.mui-diff-HEAD-(\d+)-[0-9a-f]+\./);
     const copy = path.join(dir, `.mui-diff-HEAD-${runTag()}.${path.basename(themeFile)}`);
     fs.writeFileSync(copy, source);
     return { file: copy, label: `${path.basename(themeFile)} at HEAD`, temp: true };

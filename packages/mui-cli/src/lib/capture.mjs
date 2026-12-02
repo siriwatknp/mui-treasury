@@ -103,8 +103,8 @@ export async function renderServerStatus(hostRoot = process.cwd()) {
   if (!live.length) {
     return null;
   }
-  const servers = await Promise.all(live.map((lock) => call(lock.port, 'status', {}, 1000)));
-  return { running: true, servers, idleMs: IDLE_MS };
+  const servers = (await Promise.allSettled(live.map((lock) => call(lock.port, 'status', {}, 1000)))).filter((r) => r.status === 'fulfilled').map((r) => r.value);
+  return servers.length ? { running: true, servers, idleMs: IDLE_MS } : null;
 }
 
 /** Stop this project's warm render servers (its own Material UI and any --pkg-version one), if any are up. */

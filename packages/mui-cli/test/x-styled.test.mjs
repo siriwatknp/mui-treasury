@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { resolveToken } from '../src/lib/aliases.mjs';
 import { DATA_DIR } from '../src/lib/data.mjs';
-import { annotateSelector, generatedFile, generatedUrl, interactionSteps, renderFor, slotsOf } from '../src/lib/renders.mjs';
+import { annotateSelector, generatedFile, generatedName, generatedUrl, interactionSteps, renderFor, slotsOf } from '../src/lib/renders.mjs';
 import { loadGraph, loadSeams } from '../src/lib/seams.mjs';
 import { importOf, xProductOfKey, xStyledProducts } from '../src/lib/xStyled.mjs';
 import { installedVersion, readPins } from '../scripts/lib/pins.mjs';
@@ -128,7 +128,7 @@ test('every grid scenario a slot names exists in the fixture', async () => {
 
 test('Pro/Premium slots render from their own module, and say which package a project is missing', () => {
   const premium = renderFor('MuiDataGrid', { slot: 'pinnedRows' });
-  assert.match(premium.url, /MuiDataGrid@premium\.jsx$/);
+  assert.equal(generatedName(premium.url), 'MuiDataGrid@premium.jsx');
   assert.match(fs.readFileSync(generatedFile(premium.url), 'utf8'), /from '@mui\/x-data-grid-premium'/);
   assert.doesNotMatch(fs.readFileSync(generatedFile(renderFor('MuiDataGrid', { slot: 'cell' }).url), 'utf8'), /x-data-grid-premium/);
   assert.equal(importOf('MuiDateRangeCalendar'), "import { DateRangeCalendar as C } from '@mui/x-date-pickers-pro';");

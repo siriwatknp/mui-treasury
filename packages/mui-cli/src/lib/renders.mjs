@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from './data.mjs';
-import { rendersDir, writeOnce } from './cache.mjs';
+import { contentHash, rendersDir, writeOnce } from './cache.mjs';
 import { missingPackages } from './packages.mjs';
 import { loadGraph } from './seams.mjs';
 import { CHARTS, DATA_GRID, DATA_GRID_PREMIUM, DATE_PICKERS, RICH_TREE_VIEW, SIMPLE_TREE_VIEW } from './xFixtures.mjs';
@@ -65,6 +65,7 @@ export const FN = '@fn';
 
 export const GENERATED_PREFIX = '/_renders/';
 export const generatedFile = (url) => path.join(rendersDir(), url.slice(GENERATED_PREFIX.length));
+export const generatedName = (url) => path.basename(url).replace(/\.[0-9a-f]{12}\.jsx$/, '.jsx');
 
 /** Components that render nothing without props or children the prop types can't describe: what a generated render passes them. */
 export const RENDER_DEFAULTS = {
@@ -132,18 +133,17 @@ export function generatedUrl(component, parent, parentProps = {}, variant) {
   // a fixture that is more than `<C>` (a tree around its items) writes the element itself, given the props spread
   const element = defaults?.render ? defaults.render(spread) : `<C ${spread}>{${content}}</C>`;
   const inner = defaults?.frame ? `<div style={{ width: ${defaults.frame.width}, height: ${defaults.frame.height} }}>${element}</div>` : element;
-  writeOnce(
-    generatedFile(`${GENERATED_PREFIX}${name}.jsx`),
-    `import * as React from 'react';
+  const source = `import * as React from 'react';
 ${importOf(component)}
 ${parent ? `import P from '@mui/material/${short(parent)}';
 ` : ''}import SvgIcon from '@mui/material/SvgIcon';
 ${defaults?.imports ?? ''}const node = <SvgIcon><path d="M12 2 2 22h20L12 2z" /></SvgIcon>;
 const value = (v) => (v === '${NODE}' ? node : v === '${FN}' ? () => {} : v);
 export const Render = (props) => ${wrap(parent ? `<P${RENDER_DEFAULTS[parent]?.props ? ` {...${RENDER_DEFAULTS[parent].props}}` : ''}${wrapperProps}>${inner}</P>` : inner)};
-`,
-  );
-  return `${GENERATED_PREFIX}${name}.jsx`;
+`;
+  const url = `${GENERATED_PREFIX}${name}.${contentHash(source)}.jsx`;
+  writeOnce(generatedFile(url), source);
+  return url;
 }
 
 /** A shipped docs demo (data/material/render-demos/<slug>/<Name>.tsx), served by Vite from outside the harness root. */

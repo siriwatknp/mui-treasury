@@ -110,3 +110,20 @@ test('verify cache: two runs open at once keep each other\'s results and screens
   assert.ok(next.lookup(CASES.button, noShot));
   assert.ok(fs.existsSync(next.lookup(CASES.chip, () => true)?.shot ?? ''));
 });
+
+test('verify cache: a run that only read a case never writes its old copy over a newer one', async () => {
+  const p = project();
+  const seed = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  seed.put(resultOf(CASES.chip, RENDERED.chip));
+  seed.save();
+  const stale = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  const writer = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  const shot = path.join(p.dir, 'chip.png');
+  fs.writeFileSync(shot, 'png');
+  writer.put({ ...resultOf(CASES.chip, RENDERED.chip), shot });
+  writer.save();
+  stale.put(resultOf(CASES.button, RENDERED.button));
+  stale.save();
+  const next = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  assert.ok(fs.existsSync(next.lookup(CASES.chip, () => true)?.shot ?? ''));
+});

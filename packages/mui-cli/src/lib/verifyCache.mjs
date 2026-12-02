@@ -187,6 +187,7 @@ export async function openCache({ hostRoot = process.cwd(), themeFile, fonts = [
     }
   };
   const stored = savedCases();
+  const fresh = {};
   const depsKey = (rendered) => sha(...rendered.map((n) => `${n}:${theme.componentKey(n)}`));
   return {
     /** The stored result of `c`, or null. `needsShot(result)` says whether this run puts it on the sheet. */
@@ -208,16 +209,16 @@ export async function openCache({ hostRoot = process.cwd(), themeFile, fonts = [
         kept = path.join(shots, `${caseId(c)}-${sha(env, depsKey(rest.rendered))}.png`);
         fs.copyFileSync(shot, kept);
       }
-      stored[caseId(c)] = { deps: depsKey(rest.rendered), rendered: rest.rendered, result: rest, shot: kept };
+      fresh[caseId(c)] = { deps: depsKey(rest.rendered), rendered: rest.rendered, result: rest, shot: kept };
+      stored[caseId(c)] = fresh[caseId(c)];
     },
     save() {
       try {
-        const cases = { ...savedCases(), ...stored };
-        writeAtomic(file, JSON.stringify({ env, cases }));
-        const kept = new Set(Object.values(cases).map((e) => e.shot).filter(Boolean));
-        for (const f of fs.existsSync(shots) ? fs.readdirSync(shots) : []) {
-          if (!kept.has(path.join(shots, f))) {
-            fs.rmSync(path.join(shots, f), { force: true });
+        const saved = savedCases();
+        writeAtomic(file, JSON.stringify({ env, cases: { ...saved, ...fresh } }));
+        for (const [id, entry] of Object.entries(fresh)) {
+          if (saved[id]?.shot && saved[id].shot !== entry.shot) {
+            fs.rmSync(saved[id].shot, { force: true });
           }
         }
       } catch {
