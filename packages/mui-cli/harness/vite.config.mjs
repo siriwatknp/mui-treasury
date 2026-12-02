@@ -28,6 +28,19 @@ const checkoutRoot = process.env.MUI_CLI_CHECKOUT_ROOT || null;
 const checkoutEntries = checkoutRoot ? cachedAlias(checkoutRoot).filter(({ replacement }) => fs.existsSync(replacement.split('$')[0])) : [];
 const sourceAlias = checkoutEntries.map(({ find, flags, replacement }) => ({ find: flags === undefined ? find : new RegExp(find, flags), replacement }));
 const fromSource = aliasCovers(checkoutEntries);
+const materialSource = checkoutEntries.find(({ find }) => find === '@mui/material')?.replacement;
+const sourceVersion = materialSource ? JSON.parse(fs.readFileSync(path.join(materialSource, '../package.json'), 'utf8')).version : null;
+const [major, minor, patch, prerelease] = sourceVersion ? sourceVersion.split(/[.-]/) : [];
+const sourceDefines = {
+  'process.env.NODE_ENV': JSON.stringify('development'),
+  ...(sourceVersion && {
+    'process.env.MUI_VERSION': JSON.stringify(sourceVersion),
+    'process.env.MUI_MAJOR_VERSION': JSON.stringify(major),
+    'process.env.MUI_MINOR_VERSION': JSON.stringify(minor),
+    'process.env.MUI_PATCH_VERSION': JSON.stringify(patch),
+    'process.env.MUI_PRERELEASE': JSON.stringify(prerelease),
+  }),
+};
 const requireFor = (entry) => (requireMaterial && MATERIAL_CORE.test(entry) ? requireMaterial : requireFromHost);
 const exported = (c) => {
   try {
@@ -87,7 +100,7 @@ export default {
     },
   ],
   cacheDir: process.env.MUI_CLI_VITE_CACHE,
-  ...(checkoutRoot ? { define: { 'process.env.NODE_ENV': JSON.stringify('development') } } : {}),
+  ...(checkoutRoot ? { define: sourceDefines } : {}),
   resolve: {
     alias: [
       ...sourceAlias,

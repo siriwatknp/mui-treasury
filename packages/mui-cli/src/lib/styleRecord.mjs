@@ -22,7 +22,7 @@ const peerFolders = () => {
   return [...new Set(PEERS.map(folderOf).filter(Boolean))].join(path.delimiter);
 };
 
-export async function extract(root, { product, stdio = 'pipe' } = {}) {
+export async function extract(root, { product, checkout, stdio = 'pipe' } = {}) {
   const { execFileSync } = await import('node:child_process');
   const os = await import('node:os');
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'mui-cli-record-'));
@@ -30,7 +30,7 @@ export async function extract(root, { product, stdio = 'pipe' } = {}) {
   try {
     execFileSync(process.execPath, ['--import', path.join(EXTRACTOR, 'register.mjs'), path.join(EXTRACTOR, 'extract.mjs'), root, out, ...(product ? [product] : [])], {
       stdio: ['ignore', stdio, stdio],
-      env: { ...process.env, NODE_PATH: peerFolders(), ...(product ? { MUI_CLI_EXTRACT_X: '1' } : {}) },
+      env: { ...process.env, NODE_PATH: peerFolders(), ...(product ? { MUI_CLI_EXTRACT_X: '1' } : {}), ...(checkout ? { MUI_CLI_EXTRACT_CHECKOUT: checkout } : {}) },
       maxBuffer: 16 * 1024 * 1024,
     });
     return JSON.parse(fs.readFileSync(out, 'utf8'));
@@ -66,7 +66,9 @@ export async function recordFor(build) {
   if (build.path === cliMaterial() && build.version === shippedVersion()) {
     return null;
   }
-  const stamp = `${fs.realpathSync(CLI_ROOT)}|${build.path}|${build.version}|${fs.statSync(path.join(build.path, 'package.json')).mtimeMs}|${extractorCode()}`;
+  const fromSource = build.repo === 'material-ui';
+  const sources = fromSource ? (await import('./checkout.mjs')).sourceStamp(build.root) : fs.statSync(path.join(build.path, 'package.json')).mtimeMs;
+  const stamp = `${fs.realpathSync(CLI_ROOT)}|${build.path}|${build.version}|${sources}|${extractorCode()}`;
   const dir = path.join(recordsDir(), contentHash(stamp));
   const complete = (folder) => fs.existsSync(path.join(folder, 'graph.json'));
   if (complete(dir)) {
@@ -76,7 +78,7 @@ export async function recordFor(build) {
   }
   const { step } = await import('./progress.mjs');
   const recording = step('📒', `recording the style record of @mui/material ${build.version}…`);
-  const data = await extract(build.path);
+  const data = await extract(fromSource ? build.root : build.path, fromSource ? { checkout: build.root } : {});
   const files = recordFiles(data, JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'material/seams.json'), 'utf8')).rows);
   const temp = `${dir}.${runTag()}`;
   fs.mkdirSync(temp, { recursive: true });
