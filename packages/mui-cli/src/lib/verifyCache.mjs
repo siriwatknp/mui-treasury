@@ -175,9 +175,10 @@ export const caseId = (c) => sha(JSON.stringify(Object.keys(c).sort().map((k) =>
 export async function openCache({ hostRoot = process.cwd(), themeFile, fonts = [], reuse = true }) {
   const dir = path.join(hostRoot, 'node_modules/.cache/mui-cli/verify', sha(themeFile ? path.resolve(themeFile) : 'vanilla'));
   const file = path.join(dir, 'results.json');
-  const shots = path.join(dir, 'shots');
   const theme = themeFile ? await themeKeys(themeFile) : { globalKey: 'vanilla', componentKey: () => '-' };
   const env = sha(cliKey(), packagesKey(hostRoot), fontsKey(fonts), theme.globalKey);
+  const shotsRoot = path.join(dir, 'shots');
+  const shots = path.join(shotsRoot, env);
   const readDisk = () => {
     try {
       return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -219,10 +220,9 @@ export async function openCache({ hostRoot = process.cwd(), themeFile, fonts = [
         const cases = { ...saved, ...fresh };
         writeAtomic(file, JSON.stringify({ env, cases }));
         if (now?.env !== env) {
-          const kept = new Set(Object.values(cases).map((e) => e.shot).filter(Boolean));
-          for (const f of fs.existsSync(shots) ? fs.readdirSync(shots) : []) {
-            if (!kept.has(path.join(shots, f))) {
-              fs.rmSync(path.join(shots, f), { force: true });
+          for (const other of fs.existsSync(shotsRoot) ? fs.readdirSync(shotsRoot) : []) {
+            if (other !== env) {
+              fs.rmSync(path.join(shotsRoot, other), { recursive: true, force: true });
             }
           }
           return;

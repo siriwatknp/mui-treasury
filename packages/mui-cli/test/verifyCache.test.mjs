@@ -142,3 +142,17 @@ test('verify cache: a theme change that drops the saved results also drops their
   }
   assert.deepEqual(fs.readdirSync(path.dirname(shots[1])), [path.basename(shots[1])]);
 });
+
+test('verify cache: on a fresh cache, a run saving first keeps the screenshot another run stored but has not saved yet', async () => {
+  const p = project();
+  const a = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  const b = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  const shot = path.join(p.dir, 'chip.png');
+  fs.writeFileSync(shot, 'png');
+  a.put({ ...resultOf(CASES.chip, RENDERED.chip), shot });
+  b.put(resultOf(CASES.button, RENDERED.button));
+  b.save();
+  a.save();
+  const next = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  assert.ok(fs.existsSync(next.lookup(CASES.chip, () => true)?.shot ?? ''));
+});
