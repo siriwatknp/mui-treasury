@@ -99,7 +99,6 @@ async function install({ spec, label, folder }) {
   return installed;
 }
 
-/** The build one run renders: --build, else the nearest package.json's "mui-cli".build, else a --demo link's PR build, else the project's install, else the CLI's own copy. */
 export async function resolveBuild({ flag, cwd = process.cwd(), demoLink = null } = {}) {
   const chosen = flag !== undefined ? parseBuild(flag) : (setting(cwd) ?? (demoLink ? parseBuild(demoLink) : null));
   if (chosen?.kind === 'version' || chosen?.kind === 'pr') {
