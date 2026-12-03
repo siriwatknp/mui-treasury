@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { withCapture } from '../src/lib/capture.mjs';
 import { DATA_DIR } from '../src/lib/data.mjs';
-import { generatedUrl } from '../src/lib/renders.mjs';
+import { RENDER_DEFAULTS, generatedUrl } from '../src/lib/renders.mjs';
 import { extract, recordFiles } from '../src/lib/styleRecord.mjs';
 import { ROOT, installedVersion } from './lib/pins.mjs';
 
@@ -26,7 +26,13 @@ const reachable = (from) => {
   return seen;
 };
 // The derived graph must explain what really renders: every Mui component inside a plain generated render is reachable
-// from it (the icon a generated render adds is ours, not the component's).
+// from it. What the generated render adds is ours, not the component's: the icon, and the parts its recipe passes in
+// (Autocomplete's renderInput TextField, FormControlLabel's control Checkbox, Tabs' Tab).
+const recipeParts = (component) => {
+  const recipe = RENDER_DEFAULTS[component];
+  const imported = [...(recipe?.imports ?? '').matchAll(/from '@mui\/material\/(\w+)'/g)].map(([, name]) => `Mui${name}`);
+  return [...new Set([...(recipe?.parts ?? []), ...imported])];
+};
 const graphGaps = [];
 const exported = (c) => fs.existsSync(path.join(ROOT, 'node_modules/@mui/material', c.replace(/^Mui/, '')));
 await withCapture(async (run) => {
@@ -37,7 +43,7 @@ await withCapture(async (run) => {
     }
     const compOf = (cls) => /^(Mui[A-Z]\w*)-root$/.exec(cls)?.[1];
     const seen = [...new Set([...out.graph.rootClasses, ...out.graph.descendants.flat()].map(compOf).filter((c) => c && c !== component && c !== 'MuiSvgIcon'))];
-    const ok = reachable(component);
+    const ok = new Set([...reachable(component), ...recipeParts(component).flatMap((part) => [part, ...reachable(part)])]);
     seen.filter((c) => !ok.has(c)).forEach((c) => graphGaps.push(`${component} renders ${c}, not reachable in the derived graph`));
   }
 });
