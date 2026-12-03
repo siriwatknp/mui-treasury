@@ -4,8 +4,18 @@ import { DATA_DIR } from './data.mjs';
 import { xDataDir, xStyledProducts } from './xStyled.mjs';
 
 const readJson = (dir, file) => JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+const SHIPPED_MATERIAL = path.join(DATA_DIR, 'material');
+let materialDir = SHIPPED_MATERIAL;
 /** Material UI first, then every MUI X product with style rows: one layer per data dir. */
-const layers = () => [path.join(DATA_DIR, 'material'), ...xStyledProducts().map(xDataDir)];
+const layers = (material = materialDir) => [material, ...xStyledProducts().map(xDataDir)];
+
+export function useRecord(dir) {
+  materialDir = dir ?? SHIPPED_MATERIAL;
+  seams = undefined;
+  graphData = undefined;
+}
+
+export const shippedComponents = () => new Set(layers(SHIPPED_MATERIAL).flatMap((dir) => readJson(dir, 'graph.json').components));
 
 let seams;
 export function loadSeams() {

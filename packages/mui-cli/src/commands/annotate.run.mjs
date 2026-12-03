@@ -80,11 +80,17 @@ export async function run(program, name, options) {
     const { ensureDemo } = await import('../lib/demoSource.mjs');
     demo = await ensureDemo(options.demo, { step });
   }
+  const { shippedComponents } = await import('../lib/seams.mjs');
+  if (!demo && !shippedComponents().has(component)) {
+    throw new Error(`unknown component: ${name} — this CLI has no recipe for it (\`mui component\` lists the ones it has); for a component newer than this CLI's data, such as one a PR adds, pass --demo <file|link> with a demo that renders it`);
+  }
+  const { selectBuild } = await import('../lib/styleRecord.mjs');
+  const build = await selectBuild({ flag: options.build, demoLink: demo?.impliedBuild });
+  if (demo?.impliedBuild && options.build === undefined && build.kind !== 'pr') {
+    note('🔗', `the --demo link is pinned to a material-ui commit, but "mui-cli".build in package.json picks the ${build.kind} build: pass --build ${demo.impliedBuild} to render that commit's PR build`);
+  }
   const { renderFor, slotsOf, propsKeyOf } = await import('../lib/renders.mjs');
   const known = (await slotsOf(component)).length > 0;
-  if (!known && !demo) {
-    throw new Error(`unknown component: ${name} — \`mui component\` lists them; for a component newer than this CLI's data (one a PR adds), pass --demo <file|link> with a demo that renders it`);
-  }
   const slot = options.slot ?? 'root';
   if (!demo) {
     // a slot that can't be shown fails before the render starts
@@ -93,11 +99,6 @@ export async function run(program, name, options) {
   const propsKey = propsKeyOf(props);
   const themeFile = options.theme ? path.resolve(options.theme) : undefined;
   const scheme = options.scheme === 'dark' ? 'dark' : 'light';
-  const { resolveBuild } = await import('../lib/build.mjs');
-  const build = await resolveBuild({ flag: options.build, demoLink: demo?.impliedBuild });
-  if (demo?.impliedBuild && options.build === undefined && build.kind !== 'pr') {
-    note('🔗', `the --demo link is pinned to a material-ui commit, but "mui-cli".build in package.json picks the ${build.kind} build: pass --build ${demo.impliedBuild} to render that commit's PR build`);
-  }
   const shot = path.resolve(options.shot ?? `annotate-${component.replace(/^Mui/, '')}${propsKey === 'base' ? '' : `-${propsKey.replace(/[=,]/g, '-')}`}${build.label ? `@${build.label}` : ''}.png`);
 
   const { withCapture } = await import('../lib/capture.mjs');

@@ -75,7 +75,7 @@ const touch = (file) => {
 
 /** Published Vite caches and generated renders nothing used for a week. */
 export function pruneUnused() {
-  for (const dir of [path.join(cacheRoot(), 'vite'), rendersDir()]) {
+  for (const dir of [path.join(cacheRoot(), 'vite'), rendersDir(), recordsDir()]) {
     for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
       const file = path.join(dir, name);
       if (!name.includes('.run.') && stale(file)) {
@@ -131,6 +131,7 @@ export function viteCacheFor(build) {
 
 export const demosDir = () => path.join(cacheRoot(), 'demos');
 export const rendersDir = () => path.join(cacheRoot(), 'renders');
+export const recordsDir = () => path.join(cacheRoot(), 'records');
 
 export const runTag = () => `${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
 
@@ -141,6 +142,18 @@ export function sweepDeadRuns(dir, pattern) {
     if (pid && !processAlive(pid)) {
       fs.rmSync(path.join(dir, name), { force: true });
     }
+  }
+}
+
+export function publishDir(temp, dir, complete) {
+  try {
+    fs.renameSync(temp, dir);
+  } catch (err) {
+    if (!complete(dir)) {
+      throw err;
+    }
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
   }
 }
 

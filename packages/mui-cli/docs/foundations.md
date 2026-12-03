@@ -27,7 +27,7 @@ A check for a build kind that does not exist yet is written now and marked as a 
 2. **A theme override reaches the component.** A `MuiButton` padding override is measured as given, which fails when the page loads a second copy of the theme context. Counting the copies of React, Emotion and `@mui/material` on the page is not checked yet.
 3. **Slots are found on the live page.** Button's root is measured. Chip's delete icon is found when `onDelete` is set.
 4. **The scene is framed.** A popup that lands at the left edge of the page, such as a Menu with no anchor, gives a picture with every label inside it and a blank margin around it. Labels go around the menu's other items, and a label pinned onto them with `--routes` is reported as a collision.
-5. **The style record matches the build.** The shipped record lists Button's slots and has no `MuiMenu2Item`. From step 4 the PR build's own record includes `MuiMenu2Item`.
+5. **The style record matches the build.** The shipped record lists Button's slots and has no `MuiMenu2Item`. The PR build's own record, recorded on first use, includes `MuiMenu2Item`'s root slot.
 6. **A component the recipes don't know.** On the PR build, `annotate Menu2Item --demo <BasicMenu2.tsx>` passes, and without `--demo` it fails with a message that asks for one.
 7. **A stale recipe fails loudly.** When a shipped recipe does not render on a build, the run fails with a message naming the recipe and asking for `--demo`.
 
@@ -62,6 +62,6 @@ pnpm test:builds
 1. ~~Run independence. This turns the independence checks green.~~ ✅ Done
 2. ~~Scene measurement. This turns check 4 green on every build.~~ ✅ Done
 3. ~~`--build`, including project builds. This turns check 1 green and the project row on.~~ ✅ Done
-4. Style records per build. This turns check 5 green.
+4. ~~Style records per build. This turns check 5 green.~~ ✅ Done
 5. Checkout builds. This turns on both checkout rows.
 6. Moving MUI class names out of the engine. All checks stay green on every build.

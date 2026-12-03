@@ -30,25 +30,28 @@ function applies(when, c) {
   return op === '<' ? width < Number(px) : width >= Number(px);
 }
 
-const captureOptions = async (options) => ({ themeFile: options.theme, fonts: options.fonts, build: await (await import('../lib/build.mjs')).resolveBuild({ flag: options.build }) });
-
 export async function run(program, name, options) {
   if (options.emit && !options.all) {
     throw new Error('--emit writes the cases --all checks: add --all');
   }
+  if (options.all && (options.props || options.state || options.expect)) {
+    throw new Error('--all checks every variant and state itself — drop --props / --state / --expect');
+  }
+  if (!name && (!options.all || !options.theme)) {
+    throw new Error('name a component, or check every component your theme touches with `mui verify --all --theme <file>`');
+  }
+  const target = name ? resolveToken(name) : null;
+  if (target?.kind === 'x') {
+    throw new Error(`${target.label} is MUI X — verify covers Material UI only for now${target.component ? ` (\`mui annotate ${target.label}\` and \`mui component ${target.label}\` work)` : ''}; \`mui demos ${target.product}\` lists its demos`);
+  }
   options.fonts = await (await import('../lib/fonts.mjs')).fontsForTheme(options.theme, options);
+  const build = await (await import('../lib/styleRecord.mjs')).selectBuild({ flag: options.build });
+  const capture = { themeFile: options.theme, fonts: options.fonts, build };
   if (!name) {
-    if (!options.all || !options.theme) {
-      throw new Error('name a component, or check every component your theme touches with `mui verify --all --theme <file>`');
-    }
     const { loadThemeModule } = await import('../lib/themeModule.mjs');
     const { scopeOf } = await import('../lib/scope.mjs');
     const scope = await scopeOf({}, await loadThemeModule(path.resolve(options.theme)));
-    return runAll(program, scope.components, options, scope.why);
-  }
-  const target = resolveToken(name);
-  if (target?.kind === 'x') {
-    throw new Error(`${target.label} is MUI X — verify covers Material UI only for now${target.component ? ` (\`mui annotate ${target.label}\` and \`mui component ${target.label}\` work)` : ''}; \`mui demos ${target.product}\` lists its demos`);
+    return runAll(program, scope.components, options, capture, scope.why);
   }
   const component = target?.component ?? `Mui${name}`;
   const { byComponent } = await loadSeams();
@@ -71,7 +74,7 @@ export async function run(program, name, options) {
     if (composite) {
       throw new Error(`${name} has no styles of its own — run the gate on its parts: ${parts.map((c) => c.replace(/^Mui/, '')).join(', ')} (e.g. \`mui verify ${parts[0].replace(/^Mui/, '')} --all\`)`);
     }
-    return runAll(program, [component], options);
+    return runAll(program, [component], options, capture);
   }
   const rows = [...(composite ? [] : own(component)), ...parts.flatMap((c) => own(c).map((r) => ({ ...r, slot: `${c.replace(/^Mui/, '')}.${r.slot}` })))];
   // every --props × every --state set is one case; each --expect is checked in every case
@@ -107,7 +110,6 @@ export async function run(program, name, options) {
     process.stderr.write(`note: ${name} renders inside the docs demo ${cases[0].render.demo}; --props is not applied there\n`);
   }
 
-  const capture = await captureOptions(options);
   const { withCapture } = await import('../lib/capture.mjs');
   const results = await withCapture(async (runCapture, helpers) => {
     const out = [];
@@ -255,11 +257,7 @@ function timingOf() {
  * verify --all: every case of the targets (and their families) through the rules, parallel pages, one contact sheet.
  * One component: every case on the sheet. A whole theme (`why` set): only failing components listed; failing cases and every content case on the sheet.
  */
-async function runAll(program, targets, options, why = null) {
-  if (options.props || options.state || options.expect) {
-    throw new Error('--all checks every variant and state itself — drop --props / --state / --expect');
-  }
-  const capture = await captureOptions(options);
+async function runAll(program, targets, options, capture, why = null) {
   const { casesOf, familyCases, familyOf, mergeCases, plainRechecks, runCase, setApartPlainFailures, sheetHtml, shotDirFor } = await import('../lib/gate.mjs');
   const short = (c) => c.replace(/^Mui/, '');
   const family = why ? [] : (await Promise.all(targets.map(familyOf))).flat().filter((c, i, all) => !targets.includes(c) && all.indexOf(c) === i);

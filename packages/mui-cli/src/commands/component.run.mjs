@@ -67,6 +67,7 @@ function printRelated(component, related) {
 }
 
 export async function run(program, name, options) {
+  await (await import('../lib/styleRecord.mjs')).selectBuild({ flag: options.build });
   const { byComponent, fns } = loadSeams();
   const { components } = loadGraph();
   if (!name) {
