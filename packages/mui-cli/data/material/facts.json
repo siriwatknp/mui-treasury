@@ -1,0 +1,58 @@
+{
+  "themeDefaults": {
+    "MuiButtonBase": {
+      "defaultProps": {
+        "disableRipple": true
+      }
+    }
+  },
+  "classPrefix": "Mui",
+  "stateClassPrefix": "Mui-",
+  "colorSchemeAttribute": "data-mui-color-scheme",
+  "ripple": {
+    "root": ".MuiTouchRipple-root",
+    "active": ".MuiTouchRipple-ripplePulsate, .MuiTouchRipple-rippleVisible"
+  },
+  "content": {
+    "adornment": ".MuiInputAdornment-root",
+    "chip": ".MuiChip-root",
+    "endAdornment": ".MuiAutocomplete-endAdornment",
+    "badge": ".MuiBadge-badge",
+    "inputRoot": ".MuiInputBase-root",
+    "formControl": ".MuiFormControl-root",
+    "typography": ".MuiTypography-root",
+    "formLabel": ".MuiFormLabel-root"
+  },
+  "interactions": {
+    "edit-label": [
+      {
+        "dblclick": ".MuiTreeItem-label"
+      },
+      {
+        "settle": ".MuiTreeItem-labelInput"
+      }
+    ],
+    "header-hover": [
+      {
+        "hover": ".MuiDataGrid-columnHeader"
+      },
+      {
+        "settle": ".MuiDataGrid-menuIconButton"
+      }
+    ],
+    "column-menu": [
+      {
+        "hover": ".MuiDataGrid-columnHeader"
+      },
+      {
+        "settle": ".MuiDataGrid-menuIconButton"
+      },
+      {
+        "click": ".MuiDataGrid-menuIconButton"
+      },
+      {
+        "settle": ".MuiDataGrid-menuList"
+      }
+    ]
+  }
+}

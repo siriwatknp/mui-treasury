@@ -1,4 +1,5 @@
 import * as React from 'react';
+import facts from '../data/material/facts.json';
 
 // The colors browser devtools use when it highlights a box.
 const PADDING_COLOR = '#c3e5a5';
@@ -51,14 +52,6 @@ const ANNOTATION_CSS = `
 
 /** The measurement kinds a claim can ask for. Derived so the vocabulary and
  * the fields each kind accepts stay one declaration. */
-
-/** The slot a reader toggles: every annotation on it goes together. */
-export const slotLabel = (annotation) =>
-  annotation.label ??
-  annotation.on
-    .replace(/^\.Mui/, '')
-    .replace(/-root$/, '')
-    .replace(/-/g, ' ');
 
 const round = (value) => `${Math.round(value * 10) / 10}px`;
 
@@ -134,7 +127,7 @@ function useStageEffect(stageRef, selectors, read, deps) {
     // records can bring new elements that need observing.
     const mutation = new MutationObserver((records) => {
       const relevant = records.filter(
-        (record) => !record.target.closest?.('.MuiTouchRipple-root'),
+        (record) => !record.target.closest?.(facts.ripple.root),
       );
       if (relevant.length === 0) {
         return;

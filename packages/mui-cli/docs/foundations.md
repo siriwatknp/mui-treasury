@@ -64,4 +64,4 @@ pnpm test:builds
 3. ~~`--build`, including project builds. This turns check 1 green and the project row on.~~ ✅ Done
 4. ~~Style records per build. This turns check 5 green.~~ ✅ Done
 5. ~~Checkout builds. This turns on both checkout rows.~~ ✅ Done
-6. Moving MUI class names out of the engine. All checks stay green on every build.
+6. ~~Moving MUI class names out of the engine. All checks stay green on every build.~~ ✅ Done

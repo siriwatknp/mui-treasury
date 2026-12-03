@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildKey, demosDir, pruneUnused, rendersDir, viteCacheFor } from './cache.mjs';
+import { facts } from './data.mjs';
 
 export const HARNESS_DIR = path.resolve(fileURLToPath(import.meta.url), '../../../harness');
 
@@ -340,7 +341,7 @@ export async function bootEngine({ hostRoot, themeDirs = [], materialDir = null,
         await page.muiCdp.send('Emulation.setEmulatedMedia', { media: '', features: [] });
       }
       await clearRenders(page);
-      await page.evaluate(() => document.documentElement.removeAttribute('data-mui-color-scheme'));
+      await page.evaluate((attribute) => document.documentElement.removeAttribute(attribute), facts().colorSchemeAttribute);
       pool.set(key, [...(pool.get(key) ?? []), page]);
     } catch {
       pages.delete(page);
