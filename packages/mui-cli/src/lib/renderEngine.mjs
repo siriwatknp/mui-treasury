@@ -51,6 +51,8 @@ function clearRenders(page) {
     const mount = document.getElementById('mount');
     mount.innerHTML = '';
     mount.removeAttribute('style');
+    document.body.removeAttribute('style');
+    window.__lastDrawn = null;
     [...document.body.children].filter((el) => el !== mount && el.tagName !== 'SCRIPT').forEach((el) => el.remove());
   });
 }
@@ -63,21 +65,34 @@ export function helpersFor(page) {
       await page.locator(selector).screenshot({ path: outPath });
       return outPath;
     },
-    screenshotDrawn: async (selector, outPath, margin = 12) => {
-      await page.locator(selector).scrollIntoViewIfNeeded();
-      const clip = await page.evaluate(
-        ({ sel, m }) => {
-          const rects = [...document.querySelector(sel).querySelectorAll('*')]
-            .map((el) => el.getBoundingClientRect())
-            .filter((r) => r.width > 0 && r.height > 0);
-          const x = Math.max(0, Math.floor(Math.min(...rects.map((r) => r.left)) - m));
-          const y = Math.max(0, Math.floor(Math.min(...rects.map((r) => r.top)) - m));
-          return { x, y, width: Math.ceil(Math.max(...rects.map((r) => r.right)) + m) - x, height: Math.ceil(Math.max(...rects.map((r) => r.bottom)) + m) - y };
-        },
-        { sel: selector, m: margin },
-      );
-      await page.screenshot({ path: outPath, clip });
-      return outPath;
+    screenshotDrawn: async (frame, outPath) => {
+      const clipOf = ({ left, top, right, bottom }) => {
+        const x = Math.max(0, Math.floor(left));
+        const y = Math.max(0, Math.floor(top));
+        return { x, y, width: Math.ceil(right) - x, height: Math.ceil(bottom) - y };
+      };
+      const viewport = page.viewportSize();
+      let clip = clipOf(frame);
+      let redrawn = null;
+      let grown = false;
+      try {
+        for (let tries = 0; tries < 3; tries += 1) {
+          const now = page.viewportSize();
+          if (clip.x + clip.width <= now.width && clip.y + clip.height <= now.height) {
+            break;
+          }
+          await page.setViewportSize({ width: Math.max(now.width, clip.x + clip.width), height: Math.max(now.height, clip.y + clip.height) });
+          grown = true;
+          redrawn = await page.evaluate(() => window.__runCapture({ redraw: true }));
+          clip = clipOf(redrawn.frame);
+        }
+        await page.screenshot({ path: outPath, clip });
+      } finally {
+        if (grown) {
+          await page.setViewportSize(viewport);
+        }
+      }
+      return redrawn;
     },
     /** Put the current render in a state the way a user would: steps of { click | dblclick | hover: selector, nth? }, { tab: true }, { down | up: true }, { settle: selector }, { emulate: { touch?, print?, features?, width? } }. */
     interact: async (steps) => {

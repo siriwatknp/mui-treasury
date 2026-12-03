@@ -7,7 +7,7 @@ import { BUILDS, mui } from './matrix.mjs';
 
 const cwd = project('build-contract');
 fs.writeFileSync(path.join(cwd, 'theme.mjs'), `export default { components: { MuiButton: { styleOverrides: { root: { padding: '9px 21px' } } } } };\n`);
-fs.writeFileSync(path.join(cwd, 'below.json'), JSON.stringify({ 'padding-inline': { gutter: 'bottom' } }));
+fs.writeFileSync(path.join(cwd, 'onto-items.json'), JSON.stringify({ 'padding-inline': { gutter: 'bottom', out: -3 } }));
 
 after(() => {
   mui(cwd, ['server', 'stop']);
@@ -83,7 +83,7 @@ for (const build of BUILDS) {
     assert.equal(label(chip.data, 'bound', 'y'), '22px');
   });
 
-  test(name('4. a popup at the page edge is framed with a margin'), { todo: 'step 2 (scene measurement)' }, async () => {
+  test(name('4. a popup at the page edge is framed with a margin'), async () => {
     const r = annotate('MenuItem');
     assert.equal(r.status, 0, r.out);
     assert.deepEqual(await inkOnEdges(r.data.shot, 8), { top: 0, right: 0, bottom: 0, left: 0 });
@@ -101,10 +101,12 @@ for (const build of BUILDS) {
   if (build.menu2Demo) {
     const menu2 = once(() => annotate('Menu2Item', '--demo', build.menu2Demo));
 
-    test(name('4. a label on a neighbouring item is a collision'), { todo: 'step 2 (scene measurement)' }, () => {
-      const r = annotate('Menu2Item', '--demo', build.menu2Demo, '--routes', 'below.json');
-      assert.equal(r.status, 0, r.out);
-      assert.deepEqual(r.data.collisions.labelOverComponent, ['16px']);
+    test(name('4. labels go around neighbouring items, and one pinned onto them is a collision'), () => {
+      assert.equal(menu2().status, 0, menu2().out);
+      assert.deepEqual(menu2().data.collisions.labelOverComponent, []);
+      const pinned = annotate('Menu2Item', '--demo', build.menu2Demo, '--routes', 'onto-items.json');
+      assert.equal(pinned.status, 0, pinned.out);
+      assert.deepEqual(pinned.data.collisions.labelOverComponent, ['16px']);
     });
 
     test(name('5. the style record comes from this build'), { todo: 'step 4 (style records per build): component does not take a build yet' }, () => {

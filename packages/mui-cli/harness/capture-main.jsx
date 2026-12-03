@@ -1003,6 +1003,7 @@ function measureSnapshot(cfg) {
 }
 
 const SIDES_ORDER = ['right', 'left', 'top', 'bottom'];
+const FRAME_MARGIN = 24;
 
 /**
  * Default label placement: fill every empty side before any side takes a second label. Height bars can only
@@ -1010,16 +1011,15 @@ const SIDES_ORDER = ['right', 'left', 'top', 'bottom'];
  * takes the least-used side it may use; on a tie, a band's own sides (no line across the component), then the nearest. A label sharing a side steps one
  * rung further out per earlier neighbour, a ladder of rails. Pinned (--routes) labels keep their route and count toward their side.
  */
-function spreadAcrossSides(entries, bounds) {
+function spreadAcrossSides(entries, bounds, blocked) {
   const used = { top: 0, right: 0, bottom: 0, left: 0 };
   entries.filter((e) => e.pinned).forEach((e) => {
     used[e.item.route.gutter] += 1;
   });
   const allowed = (item) => {
-    if (item.kind === 'bound' && !item.outline) {
-      return item.measures === 'y' ? ['right', 'left'] : ['bottom', 'top'];
-    }
-    return SIDES_ORDER;
+    const sides = item.kind === 'bound' && !item.outline ? (item.measures === 'y' ? ['right', 'left'] : ['bottom', 'top']) : SIDES_ORDER;
+    const fitting = sides.filter((side) => !blocked.has(side));
+    return fitting.length ? fitting : sides;
   };
   const centre = (item) => {
     const box = item.kind === 'bound' ? item.box : item.bands[0];
@@ -1042,7 +1042,8 @@ function spreadAcrossSides(entries, bounds) {
   // engine has to run a line across the component, so those sides only win when they are emptier.
   const natural = (item, side) => (item.kind !== 'band' ? 0 : (item.measures === 'x') === (side === 'top' || side === 'bottom') ? 0 : 1);
   const free = entries.filter((e) => !e.pinned).sort((a, b) => allowed(a.item).length - allowed(b.item).length);
-  for (const { item } of free) {
+  for (const entry of free) {
+    const { item } = entry;
     const side = allowed(item)
       .slice()
       .sort(
@@ -1052,7 +1053,7 @@ function spreadAcrossSides(entries, bounds) {
           nearness(item, a) - nearness(item, b) ||
           SIDES_ORDER.indexOf(a) - SIDES_ORDER.indexOf(b),
       )[0];
-    item.route = { ...item.route, gutter: side, ...(used[side] ? { out: (item.route.out ?? 0) + used[side] } : {}) };
+    entry.item = { ...item, route: { ...item.route, gutter: side, ...(used[side] ? { out: (item.route.out ?? 0) + used[side] } : {}) } };
     used[side] += 1;
   }
   return entries.map((e) => e.item);
@@ -1074,6 +1075,32 @@ function paints(el) {
   return opaqueBg || bordered || ownText;
 }
 
+const NEARBY = 72;
+
+const hit = (a, b, pad = 0) => a.left < b.right + pad && b.left < a.right + pad && a.top < b.bottom + pad && b.top < a.bottom + pad;
+const unionOf = (rects) => ({ left: Math.min(...rects.map((r) => r.left)), top: Math.min(...rects.map((r) => r.top)), right: Math.max(...rects.map((r) => r.right)), bottom: Math.max(...rects.map((r) => r.bottom)) });
+
+function sceneInk(stage, demo) {
+  const chrome = (el) => el.id === 'mount' || el === stage || (stage.contains(el) && !demo.contains(el));
+  return Array.from(document.body.querySelectorAll('*')).flatMap((el) => {
+    const r = el.getBoundingClientRect();
+    const sized = r.width >= 2 && r.height >= 2 && !(r.width >= innerWidth && r.height >= innerHeight);
+    return sized && !chrome(el) && paints(el) ? [r] : [];
+  });
+}
+
+function aroundScene(target, ink) {
+  let box = unionOf([target]);
+  let rest = ink;
+  for (let grew = true; grew; ) {
+    const near = rest.filter((r) => hit(r, box, NEARBY));
+    rest = rest.filter((r) => !near.includes(r));
+    grew = near.length > 0;
+    box = unionOf([box, ...near]);
+  }
+  return box;
+}
+
 /** Render one probe inside a stage with label room, draw the claims, report collisions. cfg.annotate = { claims, scheme?, room? } */
 async function runAnnotate(cfg, render) {
   const { scheme = 'light', room = { x: 170, y: 80 }, id = 'mui-annotate-stage', caption, inline = false } = cfg.annotate;
@@ -1083,9 +1110,11 @@ async function runAnnotate(cfg, render) {
   const themeOptions = cfg.themeUrl ? (await import(/* @vite-ignore */ cfg.themeUrl)).default : {};
   const components = withMarks({ ...themeOptions.components }, cfg.component, cfg.slots ?? ['root'], []);
   const theme = createTheme({ ...themeOptions, components: { ...components, MuiButtonBase: { ...components.MuiButtonBase, defaultProps: { disableRipple: true, ...components.MuiButtonBase?.defaultProps } } } });
+  const background = scheme === 'dark' ? '#1a1a19' : '#ffffff';
+  document.body.style.background = background;
   const stage = document.createElement('div');
   stage.id = id;
-  stage.style.cssText = `position:relative;display:inline-block;vertical-align:top;padding:${room.y}px ${room.x}px;background:${scheme === 'dark' ? '#1a1a19' : '#ffffff'};`;
+  stage.style.cssText = `position:relative;display:inline-block;vertical-align:top;padding:${room.y}px ${room.x}px;background:${background};`;
   if (caption) {
     const cap = document.createElement('div');
     cap.textContent = caption;
@@ -1141,19 +1170,51 @@ async function drawAnnotations({ stage, demo, component }, cfg) {
   const absences = picked.map(absenceOf);
   const absent = absences.length > 0 && absences.every(Boolean) ? absences[0] : null;
   const resolved = sampled.map((claim) => ({ claim, ...resolveClaims(stage, demo, [claim]) }));
-  const bounds = resolved[0]?.bounds;
-  const items = spreadAcrossSides(resolved.flatMap(({ claim, items: drawn }) => drawn.map((item) => ({ item, pinned: Boolean(claim.pinned) }))), bounds);
-  const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:absolute;inset:0;pointer-events:none;';
-  stage.appendChild(overlay);
-  rootOf(overlay).render(<Annotate items={items} bounds={bounds} scheme={scheme} />);
-  await settleCommit([overlay]);
-  await new Promise((r) => requestAnimationFrame(r));
+  const target = picked.find((el, i) => el && !absences[i]);
+  const ink = sceneInk(stage, demo);
+  const origin = stage.getBoundingClientRect();
+  const scene = target ? aroundScene(target.getBoundingClientRect(), ink) : null;
+  const bounds = scene ? { x: scene.left - origin.left, y: scene.top - origin.top, width: scene.right - scene.left, height: scene.bottom - scene.top } : resolved[0]?.bounds;
+  const entries = resolved.flatMap(({ claim, items: drawn }) => drawn.map((item) => ({ item, pinned: Boolean(claim.pinned) })));
+  let overlay = stage.querySelector(':scope > [data-annotate-overlay]');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.setAttribute('data-annotate-overlay', '');
+    overlay.style.cssText = 'position:absolute;inset:0;pointer-events:none;';
+    stage.appendChild(overlay);
+  }
+  window.__lastDrawn = { held: { stage, demo, component }, cfg };
+  const marksOf = (index) =>
+    ['.pass-lines', '.pass-labels']
+      .map((pass) => overlay.querySelector(`${pass} > g:nth-child(${index + 1})`)?.getBoundingClientRect())
+      .filter((r) => r && (r.width > 0 || r.height > 0));
+  const within = scene ?? stage.getBoundingClientRect();
+  const offPage = (r) =>
+    r.left < Math.min(within.left, FRAME_MARGIN) ||
+    r.top < Math.min(within.top, FRAME_MARGIN) ||
+    r.right > Math.max(within.right, innerWidth - FRAME_MARGIN) ||
+    r.bottom > Math.max(within.bottom, innerHeight - FRAME_MARGIN);
+  const draw = async (blocked) => {
+    const placed = spreadAcrossSides(entries.map((entry) => ({ ...entry })), bounds, blocked);
+    rootOf(overlay).render(<Annotate items={placed} bounds={bounds} scheme={scheme} />);
+    await settleCommit([overlay]);
+    await new Promise((r) => requestAnimationFrame(r));
+    return placed;
+  };
+  let blocked = new Set();
+  let items = await draw(blocked);
+  for (;;) {
+    const crossing = items.filter((item, i) => !blocked.has(item.route.gutter) && marksOf(i).some(offPage)).map((item) => item.route.gutter);
+    if (!crossing.length) {
+      break;
+    }
+    blocked = new Set([...blocked, ...crossing]);
+    items = await draw(blocked);
+  }
 
   const texts = Array.from(overlay.querySelectorAll('.pass-labels text'))
     .map((t) => ({ label: t.textContent, b: t.getBoundingClientRect() }))
     .filter((t) => t.b.width > 0 && t.b.height > 0);
-  const hit = (a, b, pad = 0) => a.left < b.right + pad && b.left < a.right + pad && a.top < b.bottom + pad && b.top < a.bottom + pad;
   const labelOverLabel = [];
   for (let i = 0; i < texts.length; i += 1) {
     for (let j = i + 1; j < texts.length; j += 1) {
@@ -1162,13 +1223,11 @@ async function drawAnnotations({ stage, demo, component }, cfg) {
       }
     }
   }
-  const ink = Array.from(demo.querySelectorAll('*'))
-    .filter(paints)
-    .map((el) => el.getBoundingClientRect())
-    .filter((r) => r.width >= 2 && r.height >= 2);
   const labelOverComponent = texts.filter((t) => ink.some((p) => hit(t.b, p))).map((t) => t.label);
+  const drawn = unionOf([within, ...items.flatMap((_, i) => marksOf(i))]);
   return {
     selector: `#${id}`,
+    frame: { left: drawn.left - FRAME_MARGIN, top: drawn.top - FRAME_MARGIN, right: drawn.right + FRAME_MARGIN, bottom: drawn.bottom + FRAME_MARGIN },
     items: items.map((item) => ({ kind: item.kind, tone: item.tone ?? null, icon: Boolean(item.outline), measures: item.measures, label: item.label, gutter: item.route.gutter, rung: item.route.out ?? 0 })),
     collisions: { labelOverLabel, labelOverComponent },
     absent,
@@ -1764,6 +1823,9 @@ window.__runCapture = async function runCapture(cfg) {
     const held = window.__held;
     window.__held = null;
     return measureSeams(held);
+  }
+  if (cfg.redraw) {
+    return drawAnnotations(window.__lastDrawn.held, window.__lastDrawn.cfg);
   }
   if (cfg.resume) {
     const held = window.__heldTarget;

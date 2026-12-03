@@ -296,7 +296,8 @@ export function annotateSelector(component, slot) {
 
 /**
  * One harness call for `render`: in one go, or — when it needs a state or an interaction (a demo's tooltip) — render,
- * interact, then measure. `whileHeld(out)` runs before the state is released (a screenshot of an open tooltip).
+ * interact, then measure. `whileHeld(out)` runs before the state is released (a screenshot of an open tooltip); what it
+ * returns, if anything, replaces `out` (a redraw at a wider page).
  */
 export async function captureWith(runCapture, helpers, { component, render, states = [], touch = false, media = {}, target = 'root' }, cfg, whileHeld = async () => {}) {
   const steps = stepsFor({ component, states, touch, media, target, interaction: render.interaction ?? [] });
@@ -304,13 +305,12 @@ export async function captureWith(runCapture, helpers, { component, render, stat
   // only the emulate + reset steps, and nothing to emulate: render and measure in one call
   if (steps.length <= 2 && !touch && !Object.keys(media).length) {
     const out = await runCapture(first);
-    await whileHeld(out);
-    return out;
+    return (await whileHeld(out)) ?? out;
   }
   await runCapture({ ...first, hold: true });
   await helpers.interact(steps);
   const out = await runCapture({ ...cfg, resume: true });
-  await whileHeld(out);
+  const redrawn = await whileHeld(out);
   await helpers.interact([{ reset: true }, { emulate: {} }]);
-  return out;
+  return redrawn ?? out;
 }

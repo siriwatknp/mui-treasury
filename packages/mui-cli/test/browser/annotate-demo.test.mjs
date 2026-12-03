@@ -45,6 +45,28 @@ export default function Toolbar() {
   assert.equal(measured(r.out, 'padding left/right'), '21px');
 });
 
+test('a demo wider than the page is measured at the width it is pictured at', () => {
+  writeFile(
+    'WideDemo.tsx',
+    `import * as React from 'react';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+
+export default function WideDemo() {
+  return (
+    <Box sx={{ width: 1300, display: 'flex', justifyContent: { xs: 'flex-end', lg: 'flex-start' } }}>
+      <Button variant="outlined">Save</Button>
+    </Box>
+  );
+}
+`,
+  );
+  writeFile('wide-theme.mjs', `export default { components: { MuiButton: { styleOverrides: { root: ({ theme }) => ({ padding: '4px 4px', [theme.breakpoints.up('lg')]: { padding: '12px 12px' } }) } } } };\n`);
+  const r = mui('annotate', 'Button', '--demo', 'WideDemo.tsx', '--theme', 'wide-theme.mjs');
+  assert.equal(r.status, 0, r.out);
+  assert.equal(measured(r.out, 'padding top/bottom'), '12px');
+});
+
 test('a component only a PR build has renders from the PR demo link, menu opened, theme applied', () => {
   const link = 'https://github.com/mui/material-ui/blob/4a3b079/docs/data/material/components/menu2/demos/basic/BasicMenu2.tsx';
   assert.match(mui('annotate', 'Menu2Item').out, /pass --demo/);

@@ -106,7 +106,7 @@ export async function run(program, name, options) {
 
   const { withCapture } = await import('../lib/capture.mjs');
   const { out, render, selector, claims } = await withCapture(
-    (runCapture, helpers) => drawSlot(runCapture, helpers, { component, slot, props, aspects, routes, scheme, demo }, (drawn) => helpers.screenshotDrawn(drawn.selector, shot)),
+    (runCapture, helpers) => drawSlot(runCapture, helpers, { component, slot, props, aspects, routes, scheme, demo }, (drawn) => helpers.screenshotDrawn(drawn.frame, shot)),
     { themeFile, colorScheme: scheme, scale: 2, material, demoFile: demo?.file },
   );
   if (out.absent) {
@@ -121,7 +121,7 @@ export async function run(program, name, options) {
     process.exitCode = 1;
   }
   if (program.opts().json) {
-    jsonOut('annotate', { component, propsKey, ...out, selector, claims, shot, ...(demo && { demo: demo.url ?? demo.file }) });
+    jsonOut('annotate', { component, propsKey, ...out, frame: undefined, selector, claims, shot, ...(demo && { demo: demo.url ?? demo.file }) });
     return;
   }
   console.log(`annotate ${component.replace(/^Mui/, '')} [${propsKey}] ${slot}${render.kind === 'demo' ? ` · in ${demo ? '' : 'docs demo '}${render.demo}` : ''}\n`);
