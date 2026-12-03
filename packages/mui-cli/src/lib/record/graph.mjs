@@ -3,6 +3,10 @@ import path from 'node:path';
 
 const IMPORT = /import\s+([^;]*?)\s*from\s*["']([^"']+)["']|import\s*["']([^"']+)["']/g;
 const ONLY_HELPERS = /^\{[^}]*\}$/;
+const EXT = /\.(mjs|js|ts|tsx)$/;
+const MODULE_EXTS = ['.mjs', '.js', '.ts', '.tsx'];
+const fileOf = (base) =>
+  [base, ...MODULE_EXTS.map((ext) => `${base}${ext}`), ...MODULE_EXTS.map((ext) => path.join(base, `index${ext}`))].find((file) => fs.existsSync(file) && fs.statSync(file).isFile()) ?? base;
 const helperBinding = (b) => /Classes$|ClassKey$|UtilityClass$|^use[A-Z]|Context$/.test(b.trim().split(/\s+as\s+/)[0]);
 
 /**
@@ -23,16 +27,17 @@ export function buildGraph({ muiDir, rows, names }) {
     if (!spec.startsWith('.')) {
       return null;
     }
-    const abs = path.resolve(path.dirname(fromFile), spec);
+    const abs = fileOf(path.resolve(path.dirname(fromFile), spec));
     const rel = path.relative(muiDir, abs).split(path.sep);
-    if ((rel[0] === 'internal' && rel[1] === 'svg-icons') || rel.join('/') === 'utils/createSvgIcon.mjs') {
+    const base = rel[rel.length - 1].replace(EXT, '');
+    if ((rel[0] === 'internal' && rel[1] === 'svg-icons') || (rel.length === 2 && rel[0] === 'utils' && base === 'createSvgIcon')) {
       return known.has('MuiSvgIcon') ? { name: 'MuiSvgIcon' } : null;
     }
     if (rel[0] === 'internal' && rel.length === 2) {
-      const name = `Mui${rel[1].replace(/\.mjs$/, '')}`;
+      const name = `Mui${base}`;
       return known.has(name) ? { name } : null;
     }
-    if (rel.length === 2 && (rel[1] === 'index.mjs' || rel[1] === `${rel[0]}.mjs`) && known.has(`Mui${rel[0]}`)) {
+    if (rel.length === 2 && (base === 'index' || base === rel[0]) && known.has(`Mui${rel[0]}`)) {
       return { name: `Mui${rel[0]}` };
     }
     return rel.length === 2 && rel[0] === path.basename(path.dirname(fromFile)) ? { local: abs } : null;
@@ -51,7 +56,7 @@ export function buildGraph({ muiDir, rows, names }) {
         const helpersOnly = ONLY_HELPERS.test(bindings.trim()) && bindings.slice(1, -1).split(',').filter((x) => x.trim()).every(helperBinding);
         if (hit?.name && !helpersOnly) {
           found.add(hit.name);
-        } else if (hit?.local && !/Classes\.mjs$/.test(hit.local)) {
+        } else if (hit?.local && !/Classes\.(mjs|js|ts)$/.test(hit.local)) {
           walk(hit.local);
         }
       }
@@ -67,7 +72,7 @@ export function buildGraph({ muiDir, rows, names }) {
     const candidates = [...new Set((rootRows.length ? rootRows : own.filter((r) => r.internal).slice(0, 1)).map((r) => r.element))];
     const ext = candidates.map(nameOf).find(Boolean) ?? null;
     const dir = name.replace(/^Mui/, '');
-    const entry = [path.join(muiDir, dir, `${dir}.mjs`), path.join(muiDir, `Unstable_${dir}`, `${dir}.mjs`), path.join(muiDir, 'internal', `${dir}.mjs`)].find((f) => fs.existsSync(f));
+    const entry = [path.join(muiDir, dir, dir), path.join(muiDir, `Unstable_${dir}`, dir), path.join(muiDir, 'internal', dir)].map(fileOf).find((f) => fs.existsSync(f));
     const composes = entry ? [...composesOf(entry)].filter((c) => c !== name && c !== ext).sort() : [];
     const fontToken = own.find((r) => r.prop === 'fontSize' && !r.matcher && !r.selector.length && r.token?.startsWith('typography.') && r.slot === 'root')
       ?? own.find((r) => r.prop === 'fontSize' && !r.matcher && !r.selector.length && r.token?.startsWith('typography.'));

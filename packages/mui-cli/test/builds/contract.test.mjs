@@ -1,5 +1,6 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { label, project } from '../helpers/cli.mjs';
@@ -7,10 +8,16 @@ import { BUILDS, mui } from './matrix.mjs';
 
 const scratch = project('build-contract');
 const folders = [...new Set([scratch, ...BUILDS.map((build) => build.cwd).filter(Boolean)])];
-for (const folder of folders) {
-  fs.writeFileSync(path.join(folder, 'theme.mjs'), `export default { components: { MuiButton: { styleOverrides: { root: { padding: '9px 21px' } } } } };\n`);
-  fs.writeFileSync(path.join(folder, 'onto-items.json'), JSON.stringify({ 'padding-inline': { gutter: 'bottom', out: -3 } }));
-}
+const THEME = path.join(scratch, 'theme.mjs');
+const ONTO_ITEMS = path.join(scratch, 'onto-items.json');
+fs.writeFileSync(THEME, `export default { components: { MuiButton: { styleOverrides: { root: { padding: '9px 21px' } } } } };\n`);
+fs.writeFileSync(ONTO_ITEMS, JSON.stringify({ 'padding-inline': { gutter: 'bottom', out: -3 } }));
+let shots = 0;
+const started = Date.now();
+const changedSince = (root) =>
+  fs
+    .readdirSync(root, { recursive: true })
+    .filter((file) => file !== '.git' && !file.startsWith('.git/') && fs.lstatSync(path.join(root, file)).mtimeMs > started);
 
 after(() => {
   folders.forEach((folder) => mui(folder, ['server', 'stop']));
@@ -62,7 +69,7 @@ for (const build of BUILDS) {
     continue;
   }
   const cwd = build.cwd ?? scratch;
-  const annotate = (...args) => mui(cwd, ['--json', 'annotate', ...args, ...build.args]);
+  const annotate = (...args) => mui(cwd, ['--json', 'annotate', ...args, ...build.args, '--shot', path.join(scratch, `${build.kind}-${(shots += 1)}.png`)]);
   const button = once(() => annotate('Button'));
 
   test(name('1. the page loaded this build'), () => {
@@ -72,14 +79,14 @@ for (const build of BUILDS) {
 
   test(name('1. the output names the build'), () => {
     const named = button().data.build;
-    assert.equal(named?.kind, build.kind);
+    assert.equal(named?.kind, build.buildKind ?? build.kind);
     assert.equal(named.version, build.material);
     assert.equal(JSON.parse(fs.readFileSync(path.join(named.path, 'package.json'), 'utf8')).version, build.material);
     assert.ok(build.loadedFrom(named.path), named.path);
   });
 
   test(name('2. a theme override reaches the component'), () => {
-    const r = annotate('Button', '--theme', 'theme.mjs');
+    const r = annotate('Button', '--theme', THEME);
     assert.equal(r.status, 0, r.out);
     assert.deepEqual([label(r.data, 'band', 'y', 'padding'), label(r.data, 'band', 'x', 'padding')], ['9px', '21px']);
   });
@@ -112,7 +119,7 @@ for (const build of BUILDS) {
     test(name('4. labels go around neighbouring items, and one pinned onto them is a collision'), () => {
       assert.equal(menu2().status, 0, menu2().out);
       assert.deepEqual(menu2().data.collisions.labelOverComponent, []);
-      const pinned = annotate('Menu2Item', '--demo', build.menu2Demo, '--routes', 'onto-items.json');
+      const pinned = annotate('Menu2Item', '--demo', build.menu2Demo, '--routes', ONTO_ITEMS);
       assert.equal(pinned.status, 0, pinned.out);
       assert.deepEqual(pinned.data.collisions.labelOverComponent, ['16px']);
     });
@@ -137,4 +144,20 @@ for (const build of BUILDS) {
   }
 
   test.todo(name('7. a stale recipe fails loudly: no build in the matrix has one yet, needs a fixture'));
+
+  if (build.recordsFromSource && !build.unavailable) {
+    test(name('5. the style record is recorded from the checkout source'), () => {
+      const valuesOf = (r) => r.data.rows.map((row) => `${row.slot}|${JSON.stringify(row.selector)}|${row.prop}|${JSON.stringify(row.value)}`).sort();
+      const fromSource = mui(cwd, ['--json', 'component', 'Button', '--all']);
+      assert.doesNotMatch(fromSource.stderr, /could not record/);
+      assert.deepEqual(valuesOf(fromSource), valuesOf(mui(scratch, ['--json', 'component', 'Button', '--all'])));
+    });
+  }
+
+  if (build.checkout) {
+    test(name('nothing is written into the checkout'), () => {
+      assert.equal(execFileSync('git', ['-C', build.checkout, 'status', '--porcelain'], { encoding: 'utf8' }), '');
+      assert.deepEqual(changedSince(build.checkout), []);
+    });
+  }
 }

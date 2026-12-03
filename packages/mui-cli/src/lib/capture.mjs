@@ -65,8 +65,8 @@ const covers = (dirs, dir) => dirs.some((d) => dir === d || dir.startsWith(`${d}
  * A warm server of this build whose Vite may read every dir in `wanted`: reuse one, or start one keyed by exactly those
  * dirs. A run never stops a server another run may be using; past the cap it renders in its own process instead.
  */
-async function ensureServer(hostRoot, wanted, materialDir = null) {
-  const build = buildKey(hostRoot, materialDir);
+async function ensureServer(hostRoot, wanted, materialDir = null, checkoutRoot = null) {
+  const build = buildKey(hostRoot, materialDir, checkoutRoot);
   for (const lock of allLocks().filter((l) => l.build === build && wanted.every((dir) => covers(l.themeDirs, dir)))) {
     if (await readLiveLock(lock.key)) {
       return { port: lock.port, warm: true };
@@ -79,7 +79,7 @@ async function ensureServer(hostRoot, wanted, materialDir = null) {
   const themeDirs = [...new Set(wanted)].sort();
   const key = hash(`${build}|${themeDirs.join(path.delimiter)}`);
   fs.mkdirSync(LOCK_DIR, { recursive: true });
-  spawn(process.execPath, [SERVER_ENTRY, JSON.stringify({ key, build, lockFile: lockPath(key), hostRoot, themeDirs, materialDir, idleMs: IDLE_MS })], {
+  spawn(process.execPath, [SERVER_ENTRY, JSON.stringify({ key, build, lockFile: lockPath(key), hostRoot, themeDirs, materialDir, checkoutRoot, idleMs: IDLE_MS })], {
     detached: true,
     stdio: 'ignore',
     cwd: hostRoot,
@@ -141,7 +141,11 @@ export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts =
   const { cliMaterial, resolveBuild } = await import('./build.mjs');
   const hostRoot = process.cwd();
   const rendered = build ?? (await resolveBuild());
-  const materialDir = rendered.path === cliMaterial() ? null : rendered.path;
+  const checkoutRoot = rendered.kind === 'checkout' ? rendered.root : null;
+  const materialDir = rendered.path === cliMaterial() || rendered.repo === 'material-ui' ? null : rendered.path;
+  if (checkoutRoot) {
+    await (await import('./checkout.mjs')).checkoutAlias(checkoutRoot);
+  }
   await noteBuild(rendered, note);
   const themeDirs = [...new Set([themeFile, demoFile, ...otherThemeFiles, ...fonts.map((f) => f.file)].filter(Boolean).map((f) => path.dirname(path.resolve(f))))];
   const themeUrl = themeFile ? `/@fs/${path.resolve(themeFile)}` : undefined;
@@ -163,7 +167,7 @@ export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts =
     let server = null;
     try {
       const starting = step('⚡', 'render server…');
-      server = await ensureServer(hostRoot, themeDirs, materialDir);
+      server = await ensureServer(hostRoot, themeDirs, materialDir, checkoutRoot);
       starting.done(server.warm ? 'render server warm' : 'render server started');
     } catch (err) {
       note('↩', `render server unavailable (${err.message}) — rendering in-process`);
@@ -171,7 +175,7 @@ export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts =
     let opened = null;
     if (server) {
       opened = await call(server.port, 'open', pageOpts).catch(async () => {
-        server = await ensureServer(hostRoot, themeDirs, materialDir).catch(() => null);
+        server = await ensureServer(hostRoot, themeDirs, materialDir, checkoutRoot).catch(() => null);
         return server ? call(server.port, 'open', pageOpts).catch(() => null) : null;
       });
     }
@@ -194,7 +198,7 @@ export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts =
   }
 
   const boot = step('🚀', 'starting the render harness (Vite + Chrome)…');
-  const engine = await bootEngine({ hostRoot, themeDirs, materialDir });
+  const engine = await bootEngine({ hostRoot, themeDirs, materialDir, checkoutRoot });
   boot.done('harness up');
   const session = await engine.acquire(pageOpts);
   try {

@@ -38,13 +38,32 @@ function installedProject(version) {
 const projectDir = fs.realpathSync(installedProject('9.3.0'));
 const materialCache = path.join(fs.realpathSync(BUILD_CACHE), path.relative(BUILD_CACHE, materialCacheRoot({ XDG_CACHE_HOME: BUILD_CACHE })));
 
+function checkoutRow(kind, variable, needs, materialOf) {
+  if (!process.env[variable]) {
+    return { kind, unavailable: `set ${variable} to ${needs}` };
+  }
+  const root = fs.realpathSync(process.env[variable]);
+  const material = fs.realpathSync(materialOf(root));
+  return {
+    kind,
+    buildKind: 'checkout',
+    args: [],
+    cwd: root,
+    checkout: root,
+    material: JSON.parse(fs.readFileSync(path.join(material, 'package.json'), 'utf8')).version,
+    loadedFrom: (dir) => dir === material,
+  };
+}
+
 export const BUILDS = [
   { kind: 'cli', args: [], material: cliMaterial, shippedRecord: true, loadedFrom: (dir) => dir === cliMaterialDir },
   { kind: 'version', args: ['--build', '9.3.0'], material: '9.3.0', loadedFrom: (dir) => dir.startsWith(materialCache) },
   { kind: 'pr', args: ['--build', 'https://pkg.pr.new/mui/material-ui/@mui/material@4a3b079'], material: '10.0.0-alpha.0', menu2Demo: MENU2_DEMO, loadedFrom: (dir) => dir.startsWith(materialCache) },
   { kind: 'project', args: [], material: '9.3.0', cwd: projectDir, loadedFrom: (dir) => dir.startsWith(projectDir) },
-  { kind: 'checkout-material', unavailable: 'step 5: checkout builds are not supported yet; they will read a clone from MUI_CLI_CHECKOUT_MATERIAL' },
-  { kind: 'checkout-x', unavailable: 'step 5: checkout builds are not supported yet; they will read a clone from MUI_CLI_CHECKOUT_X' },
+  { ...checkoutRow('checkout-material', 'MUI_CLI_CHECKOUT_MATERIAL', 'a material-ui clone at v9.4.0 with its dependencies installed', (root) => path.join(root, 'packages/mui-material')), recordsFromSource: true },
+  checkoutRow('checkout-x', 'MUI_CLI_CHECKOUT_X', 'a mui-x clone at v9.14.0 with its dependencies installed', (root) =>
+    path.dirname(createRequire(path.join(root, 'package.json')).resolve('@mui/material/package.json')),
+  ),
 ];
 
 export const mui = (cwd, args, options) => run(cwd, args, { cache: BUILD_CACHE, ...options });

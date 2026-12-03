@@ -6,13 +6,18 @@ import { pathToFileURL } from 'node:url';
 import { records } from './recorder.mjs';
 import { categoryOf } from './categories.mjs';
 import { buildGraph } from './graph.mjs';
+import { cachedAlias, materialSource } from '../checkout.mjs';
+import { sourceLoader } from './source.mjs';
 import { X_STYLED } from '../xStyled.mjs';
 
 // product: an MUI X product (data-grid) — its package's styles only, recorded with @mui/system's styled too (hooks.mjs)
 const [root, outFile, product] = process.argv.slice(2);
 const requireFromRoot = createRequire(path.join(root, 'package.json'));
-const muiDir = path.dirname(requireFromRoot.resolve('@mui/material/package.json'));
-const muiVersion = JSON.parse(fs.readFileSync(path.join(muiDir, 'package.json'), 'utf8')).version;
+const checkoutRoot = process.env.MUI_CLI_EXTRACT_CHECKOUT || null;
+const muiDir = checkoutRoot ? materialSource(cachedAlias(checkoutRoot)) : path.dirname(requireFromRoot.resolve('@mui/material/package.json'));
+const muiVersion = JSON.parse(fs.readFileSync(path.join(checkoutRoot ? path.dirname(muiDir) : muiDir, 'package.json'), 'utf8')).version;
+const { load, close } = checkoutRoot ? await sourceLoader(checkoutRoot, muiDir) : { load: (file) => import(pathToFileURL(file).href), close: async () => {} };
+const ENTRY = checkoutRoot ? ['index.js', 'index.ts', 'index.tsx'] : ['index.mjs'];
 const x = product ? X_STYLED[product] : null;
 if (product && !x) {
   throw new Error(`no MUI X product "${product}" — one of ${Object.keys(X_STYLED).join(', ')}`);
@@ -34,10 +39,15 @@ globalThis.__muiCliGridApi = { current: { state: { dimensions: { isReady: true, 
 const skipped = [];
 const entries = x
   ? [xDir, ...tierDirs].map((dir) => path.join(dir, 'index.mjs'))
-  : fs.readdirSync(muiDir).filter((d) => /^[A-Z]/.test(d)).sort().map((dir) => path.join(muiDir, dir, 'index.mjs')).filter((f) => fs.existsSync(f));
+  : fs
+      .readdirSync(muiDir)
+      .filter((d) => /^[A-Z]/.test(d))
+      .sort()
+      .map((dir) => ENTRY.map((file) => path.join(muiDir, dir, file)).find((f) => fs.existsSync(f)))
+      .filter(Boolean);
 for (const entry of entries) {
   try {
-    await import(pathToFileURL(entry).href);
+    await load(entry);
   } catch (err) {
     skipped.push({ dir: path.basename(path.dirname(entry)), reason: err.message.split('\n')[0].replace(/ imported from .*/, '') });
   }
@@ -46,7 +56,8 @@ if (!records.length) {
   throw new Error('recorded 0 styled() calls — @mui/material moved styles/styled.mjs or utils/memoTheme.mjs; update src/lib/record/hooks.mjs');
 }
 
-const { createTheme } = await import(pathToFileURL(path.join(muiDir, 'styles/index.mjs')).href);
+const { createTheme } = await load(ENTRY.map((file) => path.join(muiDir, 'styles', file)).find((f) => fs.existsSync(f)));
+await close();
 
 const TYPO_VARIANTS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'subtitle1', 'subtitle2', 'body1', 'body2', 'button', 'caption', 'overline'];
 const TYPO_PROPS = ['fontFamily', 'fontWeight', 'fontSize', 'lineHeight', 'letterSpacing', 'textTransform'];

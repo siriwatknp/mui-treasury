@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import { bootEngine, helpersFor, runOn } from './renderEngine.mjs';
 
-const { key, build, lockFile, hostRoot, themeDirs, materialDir, idleMs } = JSON.parse(process.argv[2]);
-const engine = await bootEngine({ hostRoot, themeDirs, materialDir });
+const { key, build, lockFile, hostRoot, themeDirs, materialDir, checkoutRoot, idleMs } = JSON.parse(process.argv[2]);
+const engine = await bootEngine({ hostRoot, themeDirs, materialDir, checkoutRoot });
 const sessions = new Map();
 let nextId = 1;
 let idleTimer = null;

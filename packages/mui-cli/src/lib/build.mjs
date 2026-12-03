@@ -3,20 +3,18 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cacheRoot, publishDir } from './cache.mjs';
+import { checkoutAt } from './checkout.mjs';
 
 const CLI_ROOT = path.resolve(fileURLToPath(import.meta.url), '../../..');
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const PINNED_PR_BUILD = /^https:\/\/pkg\.pr\.new\/(?:[\w.-]+\/)*@mui\/material@([0-9a-f]{7,40})$/;
 
-const BUILD_USAGE = 'project, cli, an exact version (9.3.0) or a pkg.pr.new link pinned to a commit (https://pkg.pr.new/mui/material-ui/@mui/material@4db06d1)';
+const BUILD_USAGE = 'project, cli, checkout, an exact version (9.3.0) or a pkg.pr.new link pinned to a commit (https://pkg.pr.new/mui/material-ui/@mui/material@4db06d1)';
 
 export function parseBuild(input, source = '--build') {
   const value = String(input ?? '').trim();
-  if (value === 'project' || value === 'cli') {
+  if (value === 'project' || value === 'cli' || value === 'checkout') {
     return { kind: value };
-  }
-  if (value === 'checkout') {
-    throw new Error(`${source} checkout: checkout builds are not supported yet`);
   }
   if (EXACT_VERSION.test(value)) {
     return { kind: 'version', spec: `@mui/material@${value}`, label: value, folder: value };
@@ -120,6 +118,28 @@ export async function resolveBuild({ flag, cwd = process.cwd(), demoLink = null 
   }
   if (chosen?.kind === 'cli') {
     return cliBuild();
+  }
+  const root = !chosen || chosen.kind === 'checkout' ? checkoutAt(cwd) : null;
+  if (root) {
+    const { checkoutAlias, materialSource } = await import('./checkout.mjs');
+    const entries = await checkoutAlias(root).catch((err) => {
+      if (chosen?.kind === 'checkout') {
+        throw err;
+      }
+      return [];
+    });
+    const source = materialSource(entries);
+    const repo = source ? 'material-ui' : entries.some(({ find }) => String(find).startsWith('@mui/x-')) ? 'mui-x' : null;
+    if (repo) {
+      const material = source ? path.dirname(source) : materialIn(root);
+      if (!material) {
+        throw new Error(`${root} is a mui-x clone whose @mui/material is not installed: run pnpm install there`);
+      }
+      return { ...loaded('checkout', material), repo, root };
+    }
+  }
+  if (chosen?.kind === 'checkout') {
+    throw new Error(`--build checkout: ${path.resolve(cwd)} is not inside a material-ui or mui-x clone (a folder whose vitest.shared.mts exports an alias for @mui/material or an @mui/x-* package)`);
   }
   const project = materialIn(cwd);
   if (project) {

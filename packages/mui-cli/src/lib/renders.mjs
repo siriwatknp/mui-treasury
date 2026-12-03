@@ -197,6 +197,11 @@ export const stateProps = (states) => Object.fromEntries(states.filter((s) => re
 
 export const propsKeyOf = (props) => Object.entries(props).map(([k, v]) => `${k}=${v}`).join(',') || 'base';
 
+let fromSource = () => false;
+export const useSourcePackages = (covers) => {
+  fromSource = covers;
+};
+
 let record;
 /** data/material/renders.json — which render confirms each row, per component how it renders. */
 export function loadRenders() {
@@ -242,7 +247,7 @@ export function renderFor(component, { props = {}, states = [], slot = 'root' })
   if (!entry || entry.standalone) {
     const variant = entry?.slotVariant?.[slot];
     const needs = [...new Set([packageOf(component), ...(RENDER_DEFAULTS[`${component}@${variant}`]?.requires ?? [])])];
-    const missing = product ? missingPackages(needs.map((pkg) => `import '${pkg}';`).join('\n'), path.join(process.env.MUI_CLI_HOST_ROOT ?? process.cwd(), 'noop.js')) : [];
+    const missing = product ? missingPackages(needs.filter((pkg) => !fromSource(pkg)).map((pkg) => `import '${pkg}';`).join('\n'), path.join(process.env.MUI_CLI_HOST_ROOT ?? process.cwd(), 'noop.js')) : [];
     if (missing.length) {
       throw new Error(`${component.replace(/^Mui/, '')} ${slot} renders through ${missing.join(', ')}, which this project doesn't have — npm i -D ${missing.join(' ')}`);
     }
