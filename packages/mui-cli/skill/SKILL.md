@@ -6,7 +6,7 @@ allowed-tools: Bash(mui:*) Bash(npx:*)
 
 # Material UI with mui-cli
 
-The CLI renders Material UI components in Chrome under the project's theme and checks what they really compute. Its data comes from one Material UI release (`mui --version`). If a command warns about the version, run `mui doctor`.
+The CLI renders Material UI components in Chrome under the project's theme and checks what they really compute. Its data comes from one Material UI release (`mui --version`). Rendering commands use the project's installed Material UI (outside a project, the CLI's own copy) and print which build they rendered; `--build <version|pkg.pr.new link>` renders another one, useful when testing a PR. If a command warns about the version, run `mui doctor`.
 
 ## Theming loop
 
@@ -91,4 +91,4 @@ Then stop and report. More checking past this point costs time without changing 
 
 - `references/demos.md`: docs demos, MUI X demos, `compose` into one runnable file.
 - `references/design-brief.md`: a theme from a design brief (`wizard`, `compile-theme`, `showcase DESIGN.md`).
-- `references/pictures.md`: `annotate` measurement images, also of a Material UI PR build or another release (`--pkg-version`), including components the PR adds (`--demo`).
+- `references/pictures.md`: `annotate` measurement images, also of a Material UI PR build or another release (`--build`), including components the PR adds (`--demo`).

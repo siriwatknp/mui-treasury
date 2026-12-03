@@ -74,7 +74,7 @@ test('a component only a PR build has renders from the PR demo link, menu opened
   writeFile('menu2-theme.mjs', `export default { components: { MuiMenu2Item: { styleOverrides: { root: { padding: '11px 20px' } } } } };\n`);
   const r = mui('annotate', 'Unstable_Menu2Item', '--demo', link, '--theme', 'menu2-theme.mjs');
   assert.equal(r.status, 0, r.out);
-  assert.match(r.out, /rendering @mui\/material 10\.0\.0-alpha\.0/);
+  assert.match(r.out, /build: pr @mui\/material 10\.0\.0-alpha\.0/);
   assert.equal(measured(r.out, 'padding top/bottom'), '11px');
   assert.equal(measured(r.out, 'padding left/right'), '20px');
   assert.ok(fs.existsSync(path.join(project, 'annotate-Menu2Item@4a3b079.png')));

@@ -69,6 +69,7 @@ export async function run(program, names, options) {
   }
   const themeFile = path.resolve(options.theme);
   const { byComponent } = await loadSeams();
+  const build = await (await import('../lib/build.mjs')).resolveBuild({ flag: options.build });
   const baseline = baselineFor(themeFile, options.against);
   const { fontsForTheme } = await import('../lib/fonts.mjs');
   const fonts = [...new Map([...(await fontsForTheme(themeFile, options)), ...(baseline.file ? await fontsForTheme(baseline.file, options) : [])].map((f) => [f.file, f])).values()];
@@ -153,10 +154,10 @@ export async function run(program, names, options) {
             }
           }
         },
-        { themeFile, otherThemeFiles: baseline.file ? [baseline.file] : [], fonts },
+        { themeFile, otherThemeFiles: baseline.file ? [baseline.file] : [], fonts, build },
       );
       if (jobs > 1) {
-        await withCapture(async () => null, { themeFile, otherThemeFiles: baseline.file ? [baseline.file] : [], fonts });
+        await withCapture(async () => null, { themeFile, otherThemeFiles: baseline.file ? [baseline.file] : [], fonts, build });
       }
       await Promise.all(Array.from({ length: jobs }, worker));
       if (total > 8) {
@@ -191,7 +192,7 @@ export async function run(program, names, options) {
     const order = new Map(scope.components.map((c, i) => [c, i]));
     const list = [...collapsed.values()].sort((a, b) => order.get(a.component) - order.get(b.component));
     if (program.opts().json) {
-      jsonOut('diff', { theme: options.theme, against: baseline.label, scope, renders: renderCount, changes: list, failed, skipped });
+      jsonOut('diff', { theme: options.theme, build, against: baseline.label, scope, renders: renderCount, changes: list, failed, skipped });
       if (failed.length) {
         process.exitCode = 1;
       }

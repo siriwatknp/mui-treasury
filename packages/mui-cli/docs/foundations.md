@@ -11,9 +11,9 @@ One test helper prepares a build of each kind once and caches it in the test cac
 | Build kind | Fixture | Needs | Available today |
 | --- | --- | --- | --- |
 | CLI's own copy | the `@mui/material` the CLI is installed with | nothing | yes |
-| Release version | `9.3.0`, installed from npm | network on first run | yes, through `--pkg-version` |
-| PR build | `https://pkg.pr.new/mui/material-ui/@mui/material@4a3b079`, a v10 alpha that adds Menu2 | network on first run | yes, through `--pkg-version` |
-| Project | a temporary project with `@mui/material@9.3.0` installed | network on first run | no, renders use the CLI's copy |
+| Release version | `9.3.0`, installed from npm | network on first run | yes, through `--build` |
+| PR build | `https://pkg.pr.new/mui/material-ui/@mui/material@4a3b079`, a v10 alpha that adds Menu2 | network on first run | yes, through `--build` |
+| Project | a temporary project with `@mui/material@9.3.0` installed | network on first run | yes, the default inside a project |
 | material-ui checkout | a material-ui clone at tag `v9.4.0` with its dependencies installed | a clone path in `MUI_CLI_CHECKOUT_MATERIAL` | no |
 | mui-x checkout | a mui-x clone at tag `v9.14.0` with its dependencies installed | a clone path in `MUI_CLI_CHECKOUT_X` | no |
 
@@ -23,7 +23,7 @@ A check for a build kind that does not exist yet is written now and marked as a 
 
 ## Checks every build must pass
 
-1. **The run names the build it rendered.** The page reports the version of the `@mui/material` it actually loaded, and it matches the build. From step 3 the output and `--json` also carry the build's kind and the path it loaded, which tells a project install apart from a release of the same version.
+1. **The run names the build it rendered.** The page reports the version of the `@mui/material` it actually loaded, and it matches the build. The output and `--json` also carry the build's kind, version and the folder it loaded, which tells a project install apart from a release of the same version.
 2. **A theme override reaches the component.** A `MuiButton` padding override is measured as given, which fails when the page loads a second copy of the theme context. Counting the copies of React, Emotion and `@mui/material` on the page is not checked yet.
 3. **Slots are found on the live page.** Button's root is measured. Chip's delete icon is found when `onDelete` is set.
 4. **The scene is framed.** A popup that lands at the left edge of the page, such as a Menu with no anchor, gives a picture with every label inside it and a blank margin around it. Labels go around the menu's other items, and a label pinned onto them with `--routes` is reported as a collision.
@@ -50,7 +50,7 @@ pnpm test:builds
 ```
 
 - The suite lives in `test/builds/`. `matrix.mjs` lists the build kinds, `contract.test.mjs` runs the checks per build, and `independence.test.mjs` runs the parallel-run checks.
-- It needs Google Chrome and network access. The release and PR builds install once per worktree into `mui-cli-builds-cache` under the system temp folder, in a folder named after the CLI's path. Independence checks 3 and 4 install 9.2.0 into a fresh folder on every run, so they need network every time.
+- It needs Google Chrome and network access. The release, PR and project builds install once per worktree into `mui-cli-builds-cache` under the system temp folder, in a folder named after the CLI's path. Independence checks 3 and 4 install 9.2.0 into a fresh folder on every run, so they need network every time.
 - A check for a known gap is a `todo` that names the step fixing it. The run exits 0 while todos fail, and the summary counts them. When a step lands, remove the `todo` from the checks it fixed so they guard the fix.
 - Two independence checks guard against a race that only shows when the timing lines up: runs on two builds started together, and two in-process runs on a cold Vite cache. A failure there is real even when a rerun passes.
 - Checkout builds will read a clone from `MUI_CLI_CHECKOUT_MATERIAL` or `MUI_CLI_CHECKOUT_X` once step 5 adds them. Until then their rows are todo.
@@ -61,7 +61,7 @@ pnpm test:builds
 0. Write this suite. Expect failures exactly where the table says "no" and where checks 4, 6 and 7 or the independence checks describe today's known bugs.
 1. ~~Run independence. This turns the independence checks green.~~ ✅ Done
 2. ~~Scene measurement. This turns check 4 green on every build.~~ ✅ Done
-3. `--build`, including project builds. This turns check 1 green and the project row on.
+3. ~~`--build`, including project builds. This turns check 1 green and the project row on.~~ ✅ Done
 4. Style records per build. This turns check 5 green.
 5. Checkout builds. This turns on both checkout rows.
 6. Moving MUI class names out of the engine. All checks stay green on every build.

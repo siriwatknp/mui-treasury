@@ -29,7 +29,7 @@ export function parseDemo(input, cwd = process.cwd()) {
     url: `https://raw.githubusercontent.com/${owner}/${repo}/${ref}/${filePath}`,
     label: path.basename(filePath),
     pinned,
-    impliedPkgVersion: pinned && owner === 'mui' && repo === 'material-ui' ? `https://pkg.pr.new/mui/material-ui/@mui/material@${ref}` : null,
+    impliedBuild: pinned && owner === 'mui' && repo === 'material-ui' ? `https://pkg.pr.new/mui/material-ui/@mui/material@${ref}` : null,
   };
 }
 
