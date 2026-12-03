@@ -31,7 +31,7 @@ const alive = (pid) => {
 };
 const ownFolders = () => [
   ...fs.readdirSync(CLI_ROOT).filter((entry) => entry !== 'node_modules' && entry !== 'vendor'),
-  ...fs.readdirSync(path.join(CLI_ROOT, 'node_modules')).filter((entry) => entry.startsWith('.vite')).map((entry) => path.join('node_modules', entry)),
+  ...fs.readdirSync(path.join(CLI_ROOT, 'node_modules')).filter((entry) => entry.startsWith('.vite') || entry === '.cache').map((entry) => path.join('node_modules', entry)),
 ];
 const installSnapshot = () =>
   ownFolders()
@@ -44,11 +44,11 @@ after(() => {
   fs.rmSync(cwd, { recursive: true, force: true });
 });
 
-test('1. two runs on different builds, started together, each get their own build', { todo: 'step 1 (independence)' }, async () => {
+test('1. two runs on different builds, started together, each get their own build', async () => {
   assert.deepEqual(materialOf(await Promise.all([annotateButton(release), annotateButton(pr)])), [release.material, pr.material]);
 });
 
-test('2. a run on build B leaves the server of build A running', { todo: 'step 1 (independence): asking for another version stops the previous one' }, async () => {
+test('2. a run on build B leaves the server of build A running', async () => {
   mui(cwd, ['server', 'stop']);
   assert.equal((await annotateButton(release, { inProcess: false })).status, 0);
   const pid = serverPidOf(release);
@@ -57,21 +57,46 @@ test('2. a run on build B leaves the server of build A running', { todo: 'step 1
   assert.equal(alive(pid), true);
 });
 
-test('3. two cold runs of the same build install it once and both use it', { todo: 'step 1 (independence): each cold run installs on its own' }, async () => {
-  const runs = await Promise.all([annotateButton(cold, { cache: coldCache }), annotateButton(cold, { cache: coldCache })]);
-  assert.deepEqual(materialOf(runs), [COLD, COLD]);
-  assert.equal(runs.filter((r) => /installing @mui\/material/.test(r.stderr)).length, 1);
+test('2. a run that needs another theme folder leaves the first server running', async () => {
+  mui(cwd, ['server', 'stop']);
+  const themes = ['a', 'b'].map((name) => {
+    const dir = path.join(cwd, `theme-${name}`);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'theme.mjs'), 'export default {};\n');
+    return dir;
+  });
+  const withTheme = (dir) => muiAsync(cwd, ['--json', 'annotate', 'Button', '--theme', path.join(dir, 'theme.mjs')], { inProcess: false });
+  assert.equal((await withTheme(themes[0])).status, 0);
+  const pid = projectServers(cwd).find((lock) => lock.themeDirs.includes(themes[0]))?.pid;
+  assert.ok(pid, 'the first theme folder has a server');
+  assert.equal((await withTheme(themes[1])).status, 0);
+  assert.equal(alive(pid), true);
 });
 
-test('4. two in-process runs in parallel on a cold Vite cache both finish', { todo: 'step 1 (independence): in-process runs share one Vite cache folder' }, async () => {
-  fs.rmSync(path.join(coldRoot, parsePkgVersion(COLD).folder, '.vite'), { recursive: true, force: true });
+test('2. a run past the server cap renders in its own process and stops no server', async () => {
+  mui(cwd, ['server', 'stop']);
+  assert.equal((await annotateButton(release, { inProcess: false })).status, 0);
+  const pid = serverPidOf(release);
+  const capped = await muiAsync(cwd, ['--json', 'annotate', 'Button', ...pr.args], { inProcess: false, env: { MUI_CLI_SERVER_CAP: '0' } });
+  assert.equal(capped.data?.renderedWith.material, pr.material);
+  assert.match(capped.stderr, /rendering in-process/);
+  assert.equal(alive(pid), true);
+});
+
+test('3. two cold runs of the same build end on one install and leave nothing half-written', async () => {
+  const runs = await Promise.all([annotateButton(cold, { cache: coldCache }), annotateButton(cold, { cache: coldCache })]);
+  assert.deepEqual(materialOf(runs), [COLD, COLD]);
+  assert.deepEqual(fs.readdirSync(coldRoot), [parsePkgVersion(COLD).folder]);
+});
+
+test('4. two in-process runs in parallel on a cold Vite cache both finish', async () => {
+  fs.rmSync(path.join(coldCache, 'mui-cli/vite'), { recursive: true, force: true });
   const inProcess = { cache: coldCache, inProcess: true };
   assert.deepEqual(materialOf(await Promise.all([annotateButton(cold, inProcess), annotateButton(cold, inProcess)])), [COLD, COLD]);
 });
 
-test('5. a run writes nothing into the CLI install', { todo: 'step 1 (independence): generated renders are written into harness/_renders' }, async () => {
-  fs.rmSync(path.join(CLI_ROOT, 'harness/_renders/MuiButton.jsx'), { force: true });
+test('5. a run with a cold user cache writes nothing into the CLI install', async () => {
   const before = installSnapshot();
-  assert.equal((await annotateButton(buildOf('cli'))).status, 0);
+  assert.equal((await annotateButton(buildOf('cli'), { cache: path.join(cwd, 'cold-user-cache') })).status, 0);
   assert.deepEqual(installSnapshot(), before);
 });

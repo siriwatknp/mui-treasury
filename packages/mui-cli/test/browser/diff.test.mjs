@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { muiAsync } from '../helpers/cli.mjs';
 
 const BIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../bin/mui.mjs');
 const theme = (extra) => `export default { components: { MuiChip: { styleOverrides: { root: { borderRadius: 4${extra} } } } } };\n`;
@@ -39,4 +40,21 @@ test('against vanilla, limited to a named component', () => {
   const data = diff(repo(), 'Chip', '--against', 'vanilla');
   assert.equal(data.against, 'vanilla Material UI');
   assert.ok(data.changes.some((c) => c.prop.includes('border-top-left-radius') && c.after === '4px'));
+});
+
+test('two diff runs on one theme at once both report the edit and leave no copy behind', async () => {
+  const dir = repo();
+  fs.writeFileSync(path.join(dir, 'theme.ts'), theme(', paddingInline: 10'));
+  const runs = await Promise.all([1, 2].map(() => muiAsync(dir, ['--json', 'diff', '--theme', 'theme.ts', 'Chip'])));
+  for (const r of runs) {
+    assert.ok(r.data?.changes.some((c) => c.prop.includes('padding-left') && c.after === '10px'), r.out);
+  }
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f.startsWith('.mui-')), []);
+});
+
+test('two recommend --show runs on one theme at once both finish and leave no copy behind', async () => {
+  const dir = repo();
+  const runs = await Promise.all([1, 2].map(() => muiAsync(dir, ['--json', 'recommend', 'shadows', '--preset', 'tailwind', '--show', '--theme', 'theme.ts'], { inProcess: false })));
+  assert.deepEqual(runs.map((r) => r.status), [0, 0], runs.map((r) => r.out).join('\n'));
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f.startsWith('.mui-')), []);
 });

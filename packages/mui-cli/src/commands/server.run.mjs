@@ -19,5 +19,11 @@ export async function run(program, action = 'status') {
     jsonOut('server', status ?? { running: false });
     return;
   }
-  console.log(status ? `render server running (pid ${status.pid}, ${status.sessions} open sessions) — stops after ${Math.round(status.idleMs / 60000)} idle minutes` : 'no render server running for this project — the next render starts one');
+  if (!status) {
+    console.log('no render server running for this project — the next render starts one');
+    return;
+  }
+  for (const server of status.servers) {
+    console.log(`render server running (pid ${server.pid}, ${server.sessions} open sessions) — stops after ${Math.round(status.idleMs / 60000)} idle minutes`);
+  }
 }

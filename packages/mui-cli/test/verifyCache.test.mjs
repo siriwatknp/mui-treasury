@@ -95,3 +95,64 @@ test('verify cache: reuse off runs every case and still keeps the fresh results'
   assert.equal(again.lookup(CASES.chip, noShot), null);
   assert.ok((await openCache({ hostRoot: p.dir, themeFile: p.theme })).lookup(CASES.chip, noShot));
 });
+
+test('verify cache: two runs open at once keep each other\'s results and screenshots', async () => {
+  const p = project();
+  const a = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  const b = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  const shot = path.join(p.dir, 'chip.png');
+  fs.writeFileSync(shot, 'png');
+  a.put({ ...resultOf(CASES.chip, RENDERED.chip), shot });
+  a.save();
+  b.put(resultOf(CASES.button, RENDERED.button));
+  b.save();
+  const next = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  assert.ok(next.lookup(CASES.button, noShot));
+  assert.ok(fs.existsSync(next.lookup(CASES.chip, () => true)?.shot ?? ''));
+});
+
+test('verify cache: a run that only read a case never writes its old copy over a newer one', async () => {
+  const p = project();
+  const seed = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  seed.put(resultOf(CASES.chip, RENDERED.chip));
+  seed.save();
+  const stale = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  const writer = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  const shot = path.join(p.dir, 'chip.png');
+  fs.writeFileSync(shot, 'png');
+  writer.put({ ...resultOf(CASES.chip, RENDERED.chip), shot });
+  writer.save();
+  stale.put(resultOf(CASES.button, RENDERED.button));
+  stale.save();
+  const next = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  assert.ok(fs.existsSync(next.lookup(CASES.chip, () => true)?.shot ?? ''));
+});
+
+test('verify cache: a theme change that drops the saved results also drops their screenshots', async () => {
+  const p = project();
+  const shots = [];
+  for (const color of ['#111111', '#222222']) {
+    p.write('palette.ts', `export const palette = { primary: { main: '${color}' } };\n`);
+    const cache = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+    const shot = path.join(p.dir, `chip-${color.slice(1)}.png`);
+    fs.writeFileSync(shot, 'png');
+    cache.put({ ...resultOf(CASES.chip, RENDERED.chip), shot });
+    cache.save();
+    shots.push(cache.lookup(CASES.chip, () => true)?.shot);
+  }
+  assert.deepEqual(fs.readdirSync(path.dirname(shots[1])), [path.basename(shots[1])]);
+});
+
+test('verify cache: on a fresh cache, a run saving first keeps the screenshot another run stored but has not saved yet', async () => {
+  const p = project();
+  const a = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  const b = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  const shot = path.join(p.dir, 'chip.png');
+  fs.writeFileSync(shot, 'png');
+  a.put({ ...resultOf(CASES.chip, RENDERED.chip), shot });
+  b.put(resultOf(CASES.button, RENDERED.button));
+  b.save();
+  a.save();
+  const next = await openCache({ hostRoot: p.dir, themeFile: p.theme });
+  assert.ok(fs.existsSync(next.lookup(CASES.chip, () => true)?.shot ?? ''));
+});

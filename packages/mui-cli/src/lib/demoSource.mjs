@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { cacheRoot } from './pkgVersion.mjs';
+import { demosDir, writeAtomic } from './cache.mjs';
 
 const GITHUB_FILE = /^https:\/\/(?:github\.com\/([\w.-]+)\/([\w.-]+)\/blob|raw\.githubusercontent\.com\/([\w.-]+)\/([\w.-]+))\/([^/]+)\/(.+)$/;
 const COMMIT = /^[0-9a-f]{7,40}$/;
@@ -42,7 +42,7 @@ export async function ensureDemo(input, { step } = {}) {
     return demo;
   }
   const folder = crypto.createHash('sha1').update(demo.url).digest('hex').slice(0, 12);
-  const file = path.join(cacheRoot(), 'demos', folder, demo.label);
+  const file = path.join(demosDir(), folder, demo.label);
   if (demo.pinned && fs.existsSync(file)) {
     return { ...demo, file };
   }
@@ -51,8 +51,7 @@ export async function ensureDemo(input, { step } = {}) {
   if (!res.ok) {
     throw new Error(`could not download --demo ${demo.url}: ${res.status} ${res.statusText}`);
   }
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, await res.text());
+  writeAtomic(file, await res.text());
   downloading?.done(`${demo.label} downloaded`);
   return { ...demo, file };
 }

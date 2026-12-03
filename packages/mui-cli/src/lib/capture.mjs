@@ -9,31 +9,20 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HARNESS_DIR as HARNESS, bootEngine, helpersFor, runOn } from './renderEngine.mjs';
-import { xStyledProducts } from './xStyled.mjs';
-
-/** The harness (Vite root) dir — demo modules must live here so plugin-react transforms their JSX. */
-export const HARNESS_DIR = HARNESS;
+import { buildKey } from './cache.mjs';
+import { bootEngine, helpersFor, runOn } from './renderEngine.mjs';
 
 const PKG_ROOT = path.resolve(fileURLToPath(import.meta.url), '../../..');
 const SERVER_ENTRY = path.join(PKG_ROOT, 'src/lib/renderServer.mjs');
 const IDLE_MS = Number(process.env.MUI_CLI_SERVER_IDLE_MS ?? 5 * 60 * 1000);
+const SERVER_CAP = Number(process.env.MUI_CLI_SERVER_CAP ?? 4);
 
-// the server's own code, the harness it serves, and what decides Vite's up-front bundle (a later re-bundle splits the
-// theme context): an edit to any of them (development, a data sync) starts a fresh server
-const SERVER_CODE = ['src/lib/renderServer.mjs', 'src/lib/renderEngine.mjs', 'harness/capture-main.jsx', 'harness/annotations.jsx', 'harness/vite.config.mjs', 'data/material/renders.json', 'data/material/graph.json'];
-const serverCode = () => [...SERVER_CODE, ...xStyledProducts().flatMap((p) => [`data/x/${p}/renders.json`, `data/x/${p}/graph.json`])];
-
-function serverKey(hostRoot, materialDir = null) {
-  const version = JSON.parse(fs.readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8')).version;
-  const code = serverCode().map((f) => fs.statSync(path.join(PKG_ROOT, f)).mtimeMs).join(',');
-  return crypto.createHash('sha1').update(`${fs.realpathSync(PKG_ROOT)}|${version}|${hostRoot}|${materialDir ?? ''}|${code}`).digest('hex').slice(0, 12);
-}
+const hash = (text) => crypto.createHash('sha1').update(text).digest('hex').slice(0, 12);
 
 const LOCK_DIR = path.join(os.tmpdir(), 'mui-cli');
 const lockPath = (key) => path.join(LOCK_DIR, `render-${key}.json`);
 
-function projectLocks(hostRoot) {
+function allLocks() {
   let files = [];
   try {
     files = fs.readdirSync(LOCK_DIR).filter((f) => /^render-\w+\.json$/.test(f));
@@ -42,13 +31,14 @@ function projectLocks(hostRoot) {
   }
   return files.flatMap((f) => {
     try {
-      const lock = JSON.parse(fs.readFileSync(path.join(LOCK_DIR, f), 'utf8'));
-      return lock.hostRoot === hostRoot ? [lock] : [];
+      return [JSON.parse(fs.readFileSync(path.join(LOCK_DIR, f), 'utf8'))];
     } catch {
       return [];
     }
   });
 }
+
+const projectLocks = (hostRoot) => allLocks().filter((lock) => lock.hostRoot === hostRoot);
 
 async function call(port, op, body, timeoutMs = 120000) {
   const res = await fetch(`http://127.0.0.1:${port}/${op}`, { method: 'POST', body: JSON.stringify(body ?? {}), signal: AbortSignal.timeout(timeoutMs) });
@@ -71,25 +61,25 @@ async function readLiveLock(key) {
 
 const covers = (dirs, dir) => dirs.some((d) => dir === d || dir.startsWith(`${d}${path.sep}`));
 
-/** A warm server whose Vite may read every dir in `themeDirs`: reuse it, restart it wider, or start one. */
+/**
+ * A warm server of this build whose Vite may read every dir in `wanted`: reuse one, or start one keyed by exactly those
+ * dirs. A run never stops a server another run may be using; past the cap it renders in its own process instead.
+ */
 async function ensureServer(hostRoot, wanted, materialDir = null) {
-  const key = serverKey(hostRoot, materialDir);
-  const live = await readLiveLock(key);
-  if (live && wanted.every((dir) => covers(live.themeDirs, dir))) {
-    return { port: live.port, warm: true };
+  const build = buildKey(hostRoot, materialDir);
+  for (const lock of allLocks().filter((l) => l.build === build && wanted.every((dir) => covers(l.themeDirs, dir)))) {
+    if (await readLiveLock(lock.key)) {
+      return { port: lock.port, warm: true };
+    }
   }
-  if (live) {
-    await call(live.port, 'stop', {}, 2000).catch(() => {});
-    await new Promise((r) => setTimeout(r, 150));
+  const live = (await Promise.all(projectLocks(hostRoot).map((lock) => readLiveLock(lock.key)))).filter(Boolean);
+  if (live.length >= SERVER_CAP) {
+    throw new Error(`${live.length} render servers are running for this project, the cap is ${SERVER_CAP} (MUI_CLI_SERVER_CAP)`);
   }
-  if (materialDir) {
-    const otherVersions = projectLocks(hostRoot).filter((lock) => lock.materialDir && lock.key !== key);
-    await Promise.all(otherVersions.map((lock) => call(lock.port, 'stop', {}, 2000).catch(() => {})));
-  }
-  const themeDirs = [...new Set([...(live?.themeDirs ?? []), ...wanted])];
-  fs.mkdirSync(path.dirname(lockPath(key)), { recursive: true });
-  fs.rmSync(lockPath(key), { force: true });
-  spawn(process.execPath, [SERVER_ENTRY, JSON.stringify({ key, lockFile: lockPath(key), hostRoot, themeDirs, materialDir, idleMs: IDLE_MS })], {
+  const themeDirs = [...new Set(wanted)].sort();
+  const key = hash(`${build}|${themeDirs.join(path.delimiter)}`);
+  fs.mkdirSync(LOCK_DIR, { recursive: true });
+  spawn(process.execPath, [SERVER_ENTRY, JSON.stringify({ key, build, lockFile: lockPath(key), hostRoot, themeDirs, materialDir, idleMs: IDLE_MS })], {
     detached: true,
     stdio: 'ignore',
     cwd: hostRoot,
@@ -104,19 +94,19 @@ async function ensureServer(hostRoot, wanted, materialDir = null) {
   throw new Error('render server did not start');
 }
 
-/** This project's warm render server, or null. */
+/** This project's warm render servers, or null when none is up. */
 export async function renderServerStatus(hostRoot = process.cwd()) {
-  const live = await readLiveLock(serverKey(hostRoot));
-  if (!live) {
+  const live = (await Promise.all(projectLocks(hostRoot).map((lock) => readLiveLock(lock.key)))).filter(Boolean);
+  if (!live.length) {
     return null;
   }
-  return { running: true, ...(await call(live.port, 'status', {}, 1000)), idleMs: IDLE_MS };
+  const servers = (await Promise.allSettled(live.map((lock) => call(lock.port, 'status', {}, 1000)))).filter((r) => r.status === 'fulfilled').map((r) => r.value);
+  return servers.length ? { running: true, servers, idleMs: IDLE_MS } : null;
 }
 
 /** Stop this project's warm render servers (its own Material UI and any --pkg-version one), if any are up. */
 export async function stopRenderServer(hostRoot = process.cwd()) {
-  const keys = [...new Set([serverKey(hostRoot), ...projectLocks(hostRoot).map((lock) => lock.key)])];
-  const live = (await Promise.all(keys.map(readLiveLock))).filter(Boolean);
+  const live = (await Promise.all(projectLocks(hostRoot).map((lock) => readLiveLock(lock.key)))).filter(Boolean);
   if (!live.length) {
     return false;
   }

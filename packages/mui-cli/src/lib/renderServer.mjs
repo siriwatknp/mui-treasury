@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import { bootEngine, helpersFor, runOn } from './renderEngine.mjs';
 
-const { key, lockFile, hostRoot, themeDirs, materialDir, idleMs } = JSON.parse(process.argv[2]);
+const { key, build, lockFile, hostRoot, themeDirs, materialDir, idleMs } = JSON.parse(process.argv[2]);
 const engine = await bootEngine({ hostRoot, themeDirs, materialDir });
 const sessions = new Map();
 let nextId = 1;
@@ -25,6 +25,14 @@ async function shutdown() {
   await engine.close();
   process.exit(0);
 }
+
+const ownsLock = () => {
+  try {
+    return JSON.parse(fs.readFileSync(lockFile, 'utf8')).pid === process.pid;
+  } catch {
+    return false;
+  }
+};
 
 const touch = () => {
   clearTimeout(idleTimer);
@@ -64,6 +72,9 @@ const handlers = {
     if (session) {
       await engine.release(session);
     }
+    if (!sessions.size && !ownsLock()) {
+      setTimeout(shutdown, 10);
+    }
     return { closed: true };
   },
 };
@@ -86,7 +97,8 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(0, '127.0.0.1', () => {
-  fs.writeFileSync(lockFile, JSON.stringify({ key, pid: process.pid, port: server.address().port, themeDirs, hostRoot, materialDir }));
+  fs.writeFileSync(`${lockFile}.${process.pid}`, JSON.stringify({ key, build, pid: process.pid, port: server.address().port, themeDirs, hostRoot, materialDir }));
+  fs.renameSync(`${lockFile}.${process.pid}`, lockFile);
   touch();
 });
 process.on('SIGTERM', shutdown);

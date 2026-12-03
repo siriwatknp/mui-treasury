@@ -14,9 +14,9 @@
     "src",
     "data",
     "harness",
+    "!harness/_renders",
     "skill",
     "README.md",
-    "!harness/_renders",
     "!harness/_demos-*"
   ],
   "scripts": {

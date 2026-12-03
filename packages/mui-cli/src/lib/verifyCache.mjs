@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeAtomic } from './cache.mjs';
 import { parseSource, resolveRelative } from './themeCode.mjs';
 
 const PKG_ROOT = path.resolve(fileURLToPath(import.meta.url), '../../..');
@@ -174,16 +175,20 @@ export const caseId = (c) => sha(JSON.stringify(Object.keys(c).sort().map((k) =>
 export async function openCache({ hostRoot = process.cwd(), themeFile, fonts = [], reuse = true }) {
   const dir = path.join(hostRoot, 'node_modules/.cache/mui-cli/verify', sha(themeFile ? path.resolve(themeFile) : 'vanilla'));
   const file = path.join(dir, 'results.json');
-  const shots = path.join(dir, 'shots');
   const theme = themeFile ? await themeKeys(themeFile) : { globalKey: 'vanilla', componentKey: () => '-' };
   const env = sha(cliKey(), packagesKey(hostRoot), fontsKey(fonts), theme.globalKey);
-  let stored = {};
-  try {
-    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    stored = saved.env === env ? saved.cases : {};
-  } catch {
-    // first run, or an unreadable cache: start empty
-  }
+  const shotsRoot = path.join(dir, 'shots');
+  const shots = path.join(shotsRoot, env);
+  const readDisk = () => {
+    try {
+      return JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch {
+      return null;
+    }
+  };
+  const disk = readDisk();
+  const stored = disk?.env === env ? disk.cases : {};
+  const fresh = {};
   const depsKey = (rendered) => sha(...rendered.map((n) => `${n}:${theme.componentKey(n)}`));
   return {
     /** The stored result of `c`, or null. `needsShot(result)` says whether this run puts it on the sheet. */
@@ -205,18 +210,26 @@ export async function openCache({ hostRoot = process.cwd(), themeFile, fonts = [
         kept = path.join(shots, `${caseId(c)}-${sha(env, depsKey(rest.rendered))}.png`);
         fs.copyFileSync(shot, kept);
       }
-      stored[caseId(c)] = { deps: depsKey(rest.rendered), rendered: rest.rendered, result: rest, shot: kept };
+      fresh[caseId(c)] = { deps: depsKey(rest.rendered), rendered: rest.rendered, result: rest, shot: kept };
+      stored[caseId(c)] = fresh[caseId(c)];
     },
     save() {
       try {
-        fs.mkdirSync(dir, { recursive: true });
-        const tmp = `${file}.${process.pid}.tmp`;
-        fs.writeFileSync(tmp, JSON.stringify({ env, cases: stored }));
-        fs.renameSync(tmp, file);
-        const kept = new Set(Object.values(stored).map((e) => e.shot).filter(Boolean));
-        for (const f of fs.existsSync(shots) ? fs.readdirSync(shots) : []) {
-          if (!kept.has(path.join(shots, f))) {
-            fs.rmSync(path.join(shots, f), { force: true });
+        const now = readDisk();
+        const saved = now?.env === env ? now.cases : {};
+        const cases = { ...saved, ...fresh };
+        writeAtomic(file, JSON.stringify({ env, cases }));
+        if (now?.env !== env) {
+          for (const other of fs.existsSync(shotsRoot) ? fs.readdirSync(shotsRoot) : []) {
+            if (other !== env) {
+              fs.rmSync(path.join(shotsRoot, other), { recursive: true, force: true });
+            }
+          }
+          return;
+        }
+        for (const [id, entry] of Object.entries(fresh)) {
+          if (saved[id]?.shot && saved[id].shot !== entry.shot) {
+            fs.rmSync(saved[id].shot, { force: true });
           }
         }
       } catch {

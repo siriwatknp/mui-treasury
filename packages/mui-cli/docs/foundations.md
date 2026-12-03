@@ -36,10 +36,12 @@ A check for a build kind that does not exist yet is written now and marked as a 
 These follow [ADR 0002](./adr/0002-runs-never-affect-each-other.md) and run on two builds at once.
 
 1. Two runs on different builds, started together, both finish with their own build's results.
-2. After a run on build B, the server of build A is still running.
-3. Two cold runs of the same uninstalled build install it once, and both use that install. The check counts the installs each run reports, because the second install's folder is cleaned up and never shows in the cache.
+2. After a run on build B, the server of build A is still running. The same holds after a run that needs another theme folder, and after a run past the server cap, which renders in its own process.
+3. Two cold runs of the same uninstalled build end on one install and leave nothing half-written. Both may install it, because neither may wait on the other.
 4. Two runs with `MUI_CLI_NO_SERVER=1` in parallel on a cold Vite cache both finish.
-5. A run writes nothing into the CLI's install folder. The test compares the CLI's own files and Vite cache folders before and after. Checking that `git status` in a checkout stays clean comes with step 5.
+5. A run with a cold user cache writes nothing into the CLI's install folder. The test compares the CLI's own files, `node_modules/.cache` and the Vite cache folders before and after. Checking that `git status` in a checkout stays clean comes with step 5.
+
+Parallel `diff`, `recommend --show` and verify-cache runs are covered where those commands are tested, in `test/browser/diff.test.mjs` and `test/verifyCache.test.mjs`.
 
 ## How to run
 
@@ -49,16 +51,15 @@ pnpm test:builds
 
 - The suite lives in `test/builds/`. `matrix.mjs` lists the build kinds, `contract.test.mjs` runs the checks per build, and `independence.test.mjs` runs the parallel-run checks.
 - It needs Google Chrome and network access. The release and PR builds install once per worktree into `mui-cli-builds-cache` under the system temp folder, in a folder named after the CLI's path. Independence checks 3 and 4 install 9.2.0 into a fresh folder on every run, so they need network every time.
-- Don't run `pnpm test:builds` twice at the same time in one worktree, or together with `pnpm test:browser`. Runs share the same Vite caches, and independence check 5 deletes a generated render file that a running server may be serving. Step 1 removes both limits.
 - A check for a known gap is a `todo` that names the step fixing it. The run exits 0 while todos fail, and the summary counts them. When a step lands, remove the `todo` from the checks it fixed so they guard the fix.
-- Two independence checks reproduce a race, so they fail only when the timing lines up: runs on two builds started together, and two in-process runs on a cold Vite cache. They stay as guards once step 1 lands.
+- Two independence checks guard against a race that only shows when the timing lines up: runs on two builds started together, and two in-process runs on a cold Vite cache. A failure there is real even when a rerun passes.
 - Checkout builds will read a clone from `MUI_CLI_CHECKOUT_MATERIAL` or `MUI_CLI_CHECKOUT_X` once step 5 adds them. Until then their rows are todo.
 - A nightly CI job that clones both repos at their pinned tags and runs the whole matrix is still to do. Today the repo's one workflow, `.github/workflows/visual-tests.yml`, runs `pnpm test` for mui-cli but not `test:browser` or `test:builds`.
 
 ## Order
 
 0. Write this suite. Expect failures exactly where the table says "no" and where checks 4, 6 and 7 or the independence checks describe today's known bugs.
-1. Run independence. This turns the independence checks green.
+1. ~~Run independence. This turns the independence checks green.~~ ✅ Done
 2. Scene measurement. This turns check 4 green on every build.
 3. `--build`, including project builds. This turns check 1 green and the project row on.
 4. Style records per build. This turns check 5 green.

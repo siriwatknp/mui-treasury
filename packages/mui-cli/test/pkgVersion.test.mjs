@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { materialCacheRoot, parsePkgVersion } from '../src/lib/pkgVersion.mjs';
 
@@ -20,6 +22,7 @@ test('anything that can change under the same name is refused', () => {
 });
 
 test('installs live under XDG_CACHE_HOME, else ~/.cache', () => {
-  assert.equal(materialCacheRoot({ XDG_CACHE_HOME: '/xdg' }), path.join('/xdg', 'mui-cli', 'material'));
+  const xdg = fs.mkdtempSync(path.join(os.tmpdir(), 'xdg-'));
+  assert.equal(materialCacheRoot({ XDG_CACHE_HOME: xdg }), path.join(xdg, 'mui-cli', 'material'));
   assert.match(materialCacheRoot({}), /\.cache[/\\]mui-cli[/\\]material$/);
 });

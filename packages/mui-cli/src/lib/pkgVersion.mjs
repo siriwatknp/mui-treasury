@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { cacheRoot } from './cache.mjs';
 
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const PINNED_PR_BUILD = /^https:\/\/pkg\.pr\.new\/(?:[\w.-]+\/)*@mui\/material@([0-9a-f]{7,40})$/;
@@ -19,10 +19,6 @@ export function parsePkgVersion(input) {
     return { spec: value, label: pinned[1], folder: `pr-${pinned[1]}` };
   }
   throw new Error(`--pkg-version takes ${PKG_VERSION_USAGE}, got "${value}"`);
-}
-
-export function cacheRoot(env = process.env) {
-  return path.join(env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'mui-cli');
 }
 
 export function materialCacheRoot(env = process.env) {

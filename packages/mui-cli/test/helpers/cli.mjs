@@ -11,8 +11,8 @@ export function project(prefix) {
   return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `${prefix}-`)));
 }
 
-const envFor = ({ cache, inProcess } = {}) => {
-  const env = { ...process.env, ...(cache && { XDG_CACHE_HOME: cache }) };
+const envFor = ({ cache, inProcess, env: extra } = {}) => {
+  const env = { ...process.env, ...(cache && { XDG_CACHE_HOME: cache }), ...extra };
   if (inProcess === false) {
     delete env.MUI_CLI_NO_SERVER;
   }
