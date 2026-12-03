@@ -54,7 +54,7 @@ pnpm test:builds
 - A check for a known gap is a `todo` that names the step fixing it. The run exits 0 while todos fail, and the summary counts them. When a step lands, remove the `todo` from the checks it fixed so they guard the fix.
 - Two independence checks guard against a race that only shows when the timing lines up: runs on two builds started together, and two in-process runs on a cold Vite cache. A failure there is real even when a rerun passes.
 - The checkout rows read a clone from `MUI_CLI_CHECKOUT_MATERIAL` or `MUI_CLI_CHECKOUT_X` and stay todo when the variable is unset. Each row ends by checking that `git status` in the clone is clean: the tests keep their files, themes and pictures in a scratch folder.
-- A nightly CI job that clones both repos at their pinned tags and runs the whole matrix is still to do. Today the repo's one workflow, `.github/workflows/visual-tests.yml`, runs `pnpm test` for mui-cli but not `test:browser` or `test:builds`.
+- A CI job that runs `test:browser` and the whole matrix, with both clones at their pinned tags, is on hold until mui-cli is ready for production. Until then, run both suites locally before landing a mui-cli change. The repo's one workflow, `.github/workflows/visual-tests.yml`, runs only `pnpm test` for mui-cli.
 
 ## Order
 
