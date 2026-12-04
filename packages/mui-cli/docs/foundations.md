@@ -36,7 +36,7 @@ A check for a build kind that does not exist yet is written now and marked as a 
 These follow [ADR 0002](./adr/0002-runs-never-affect-each-other.md) and run on two builds at once.
 
 1. Two runs on different builds, started together, both finish with their own build's results.
-2. After a run on build B, the server of build A is still running. The same holds after a run that needs another theme folder, and after a run past the server cap, which renders in its own process.
+2. After a run on build B, the server of build A is still running. The same holds after a run that needs another theme folder, and after a run past the server cap, which renders in its own process. Idle servers don't count toward the cap.
 3. Two cold runs of the same uninstalled build end on one install and leave nothing half-written. Both may install it, because neither may wait on the other.
 4. Two runs with `MUI_CLI_NO_SERVER=1` in parallel on a cold Vite cache both finish.
 5. A run with a cold user cache writes nothing into the CLI's install folder. The test compares the CLI's own files, `node_modules/.cache` and the Vite cache folders before and after. The contract checks that `git status` in a checkout stays clean.

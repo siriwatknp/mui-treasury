@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import { bootEngine, helpersFor, runOn } from './renderEngine.mjs';
 
-const { key, build, lockFile, hostRoot, themeDirs, materialDir, checkoutRoot, idleMs } = JSON.parse(process.argv[2]);
+const { key, build, rendered, lockFile, hostRoot, themeDirs, materialDir, checkoutRoot, idleMs } = JSON.parse(process.argv[2]);
 const engine = await bootEngine({ hostRoot, themeDirs, materialDir, checkoutRoot });
 const sessions = new Map();
 let nextId = 1;
@@ -50,7 +50,7 @@ const handlers = {
     if (closing) {
       throw new Error('closing');
     }
-    return { key, pid: process.pid, themeDirs: engine.themeDirs, sessions: sessions.size };
+    return { key, pid: process.pid, build: rendered, themeDirs: engine.themeDirs, sessions: sessions.size };
   },
   stop: async () => {
     setTimeout(shutdown, 10);
@@ -80,7 +80,9 @@ const handlers = {
 };
 
 const server = http.createServer((req, res) => {
-  touch();
+  if (req.url !== '/status') {
+    touch();
+  }
   let body = '';
   req.on('data', (chunk) => {
     body += chunk;

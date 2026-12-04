@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildKey } from './cache.mjs';
-import { bootEngine, helpersFor, runOn } from './renderEngine.mjs';
+import { bootEngine, checkRenderPeers, helpersFor, runOn } from './renderEngine.mjs';
 
 const PKG_ROOT = path.resolve(fileURLToPath(import.meta.url), '../../..');
 const SERVER_ENTRY = path.join(PKG_ROOT, 'src/lib/renderServer.mjs');
@@ -53,7 +53,7 @@ async function readLiveLock(key) {
   try {
     const lock = JSON.parse(fs.readFileSync(lockPath(key), 'utf8'));
     const status = await call(lock.port, 'status', {}, 1000);
-    return status.key === key ? lock : null;
+    return status.key === key ? { ...lock, sessions: status.sessions } : null;
   } catch {
     return null;
   }
@@ -63,23 +63,24 @@ const covers = (dirs, dir) => dirs.some((d) => dir === d || dir.startsWith(`${d}
 
 /**
  * A warm server of this build whose Vite may read every dir in `wanted`: reuse one, or start one keyed by exactly those
- * dirs. A run never stops a server another run may be using; past the cap it renders in its own process instead.
+ * dirs. A run never stops a server another run may be using; when the cap of busy servers is reached it renders in its
+ * own process instead. Idle servers don't count: they exit on their own after IDLE_MS.
  */
-async function ensureServer(hostRoot, wanted, materialDir = null, checkoutRoot = null) {
+async function ensureServer(hostRoot, wanted, materialDir = null, checkoutRoot = null, rendered = null) {
   const build = buildKey(hostRoot, materialDir, checkoutRoot);
   for (const lock of allLocks().filter((l) => l.build === build && wanted.every((dir) => covers(l.themeDirs, dir)))) {
     if (await readLiveLock(lock.key)) {
       return { port: lock.port, warm: true };
     }
   }
-  const live = (await Promise.all(projectLocks(hostRoot).map((lock) => readLiveLock(lock.key)))).filter(Boolean);
-  if (live.length >= SERVER_CAP) {
-    throw new Error(`${live.length} render servers are running for this project, the cap is ${SERVER_CAP} (MUI_CLI_SERVER_CAP)`);
+  const busy = (await Promise.all(projectLocks(hostRoot).map((lock) => readLiveLock(lock.key)))).filter((lock) => lock?.sessions > 0);
+  if (busy.length >= SERVER_CAP) {
+    throw new Error(`${busy.length} render servers are rendering for this project, the cap is ${SERVER_CAP} (MUI_CLI_SERVER_CAP)`);
   }
   const themeDirs = [...new Set(wanted)].sort();
   const key = hash(`${build}|${themeDirs.join(path.delimiter)}`);
   fs.mkdirSync(LOCK_DIR, { recursive: true });
-  spawn(process.execPath, [SERVER_ENTRY, JSON.stringify({ key, build, lockFile: lockPath(key), hostRoot, themeDirs, materialDir, checkoutRoot, idleMs: IDLE_MS })], {
+  spawn(process.execPath, [SERVER_ENTRY, JSON.stringify({ key, build, rendered, lockFile: lockPath(key), hostRoot, themeDirs, materialDir, checkoutRoot, idleMs: IDLE_MS })], {
     detached: true,
     stdio: 'ignore',
     cwd: hostRoot,
@@ -137,6 +138,7 @@ async function noteBuild(build, note) {
  * @param {{ themeFile?: string, colorScheme?: 'light' | 'dark', scale?: number, width?: number, build?: { kind: string, version: string, path: string }, demoFile?: string }} [options]
  */
 export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts = [], colorScheme, scale = 1, width = 900, build = null, demoFile = null } = {}) {
+  checkRenderPeers();
   const { step, note } = await import('./progress.mjs');
   const { cliMaterial, resolveBuild } = await import('./build.mjs');
   const hostRoot = process.cwd();
@@ -167,7 +169,7 @@ export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts =
     let server = null;
     try {
       const starting = step('⚡', 'render server…');
-      server = await ensureServer(hostRoot, themeDirs, materialDir, checkoutRoot);
+      server = await ensureServer(hostRoot, themeDirs, materialDir, checkoutRoot, rendered);
       starting.done(server.warm ? 'render server warm' : 'render server started');
     } catch (err) {
       note('↩', `render server unavailable (${err.message}) — rendering in-process`);
@@ -175,7 +177,7 @@ export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts =
     let opened = null;
     if (server) {
       opened = await call(server.port, 'open', pageOpts).catch(async () => {
-        server = await ensureServer(hostRoot, themeDirs, materialDir, checkoutRoot).catch(() => null);
+        server = await ensureServer(hostRoot, themeDirs, materialDir, checkoutRoot, rendered).catch(() => null);
         return server ? call(server.port, 'open', pageOpts).catch(() => null) : null;
       });
     }

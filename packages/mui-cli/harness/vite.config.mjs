@@ -29,9 +29,14 @@ const checkoutEntries = checkoutRoot ? existingEntries(cachedAlias(checkoutRoot)
 const sourceAlias = viteAlias(checkoutEntries);
 const fromSource = aliasCovers(checkoutEntries);
 const materialFolder = materialSource(checkoutEntries);
-const sourceIndexes = checkoutEntries
+const asGlob = (file) => normalizePath(file).replace(/[()[\]{}*?!+@]/g, '\\$&');
+const indexIn = (dir) => ['index.js', 'index.ts', 'index.tsx'].map((file) => path.join(dir, file)).find((file) => fs.existsSync(file)) ?? [];
+const componentFolders = (dir) =>
+  fs.statSync(dir).isDirectory() ? fs.readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory() && /^[A-Z]/.test(entry.name)).map((entry) => path.join(dir, entry.name)) : [];
+const everySourceComponentIndex = checkoutEntries
   .filter(({ find, replacement }) => typeof find === 'string' && find.startsWith('@mui/') && !replacement.includes('node_modules'))
-  .flatMap(({ replacement }) => ['index.js', 'index.ts', 'index.tsx'].map((file) => path.join(replacement, file)).filter((file) => fs.existsSync(file)).slice(0, 1));
+  .flatMap(({ replacement }) => [replacement, ...componentFolders(replacement)].flatMap(indexIn))
+  .map(asGlob);
 const sourceVersion = materialFolder ? JSON.parse(fs.readFileSync(path.join(materialFolder, '../package.json'), 'utf8')).version : null;
 const [release, prerelease] = sourceVersion ? sourceVersion.split(/-(.*)/) : [];
 const [major, minor, patch] = release ? release.split('.') : [];
@@ -116,13 +121,13 @@ export default {
   // the docs' static files the demos reference (avatars, card images), shipped by sync-compositions
   publicDir: path.resolve(fileURLToPath(import.meta.url), '../../data/material/public'),
   optimizeDeps: {
-    ...(checkoutRoot ? { rolldownOptions: { moduleTypes: { '.js': 'jsx' } }, entries: ['capture.html', ...sourceIndexes] } : {}),
+    ...(checkoutRoot ? { rolldownOptions: { moduleTypes: { '.js': 'jsx' } }, entries: ['capture.html', ...everySourceComponentIndex] } : {}),
     include: ['prop-types', 'react-is', 'hoist-non-react-statics', 'react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', ...new Set(muiEntries)],
   },
   server: {
-    // theme files are not Vite's to watch: the render engine drops their modules and reloads a page between renders
+    // theme files and a checkout's source are not Vite's to watch: the render engine drops their modules and reloads a page between renders
     // (renderEngine `ready`); a Vite reload could land in the middle of one
-    watch: { ignored: [...(process.env.MUI_CLI_THEME_DIR ? process.env.MUI_CLI_THEME_DIR.split(path.delimiter) : []), ...cliWritten, process.env.MUI_CLI_VITE_CACHE].filter(Boolean).map((dir) => `${dir}/**`) },
+    watch: { ignored: [...(process.env.MUI_CLI_THEME_DIR ? process.env.MUI_CLI_THEME_DIR.split(path.delimiter) : []), ...cliWritten, process.env.MUI_CLI_VITE_CACHE, checkoutRoot].filter(Boolean).map((dir) => `${asGlob(dir)}/**`) },
     fs: {
       // /@fs/ + raw-file serves: package root, the host project and its workspace root (peer deps and the
       // font packages --font names live there; pnpm keeps them in the workspace root's store), and the --theme dir

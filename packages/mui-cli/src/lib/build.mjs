@@ -97,6 +97,12 @@ async function install({ spec, label, folder }) {
       const reason = String(err.stderr ?? '')
         .split('\n')
         .find((line) => line.startsWith('npm error') && !/^npm error code |complete log/.test(line));
+      if (spec.startsWith('https://pkg.pr.new/') && /\b404\b|Not Found/.test(reason ?? '')) {
+        throw new Error(
+          `pkg.pr.new has no build for commit ${label}: the PR's CI publishes one per commit, and the newest commit may not have one yet. ` +
+            'Run inside a checkout of the PR to render its source, or pin a commit whose build exists (the pkg.pr.new comment on the PR lists them)',
+        );
+      }
       throw new Error(`could not install ${spec}: ${reason ? reason.replace(/^npm error (\w+ )?/, '') : err.message}`);
     });
     if (!installedIn(temp)) {

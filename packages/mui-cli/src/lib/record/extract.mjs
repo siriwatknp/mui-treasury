@@ -52,6 +52,11 @@ for (const entry of entries) {
     skipped.push({ dir: path.basename(path.dirname(entry)), reason: err.message.split('\n')[0].replace(/ imported from .*/, '') });
   }
 }
+if (!records.length && skipped.length * 2 > entries.length) {
+  const counts = Map.groupBy(skipped, ({ reason }) => reason);
+  const [reason] = [...counts].sort((a, b) => b[1].length - a[1].length)[0];
+  throw new Error(`recorded 0 styled() calls — ${skipped.length} of ${entries.length} components failed to load: ${reason}`);
+}
 if (!records.length) {
   throw new Error('recorded 0 styled() calls — @mui/material moved styles/styled.mjs or utils/memoTheme.mjs; update src/lib/record/hooks.mjs');
 }

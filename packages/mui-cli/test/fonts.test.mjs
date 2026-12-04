@@ -39,10 +39,12 @@ test('--font sources: a package stylesheet supplies the families it declares; a 
   assert.throws(() => resolveFonts({ sources: ['@fontsource/nope'], custom: [], fromDir: dir }), /no such package/);
 });
 
-test('verify on a theme with a custom font fails before rendering unless --font or --skip-font', () => {
+test('verify and annotate on a theme with a custom font fail before rendering unless --font or --skip-font', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mui-fonts-theme-'));
   fs.writeFileSync(path.join(dir, 'theme.ts'), "export default { typography: { fontFamily: '\"Probe Sans\", sans-serif' } };\n");
-  const run = spawnSync(process.execPath, [BIN, 'verify', 'Button', '--theme', path.join(dir, 'theme.ts')], { cwd: path.resolve(HERE, '..'), encoding: 'utf8' });
-  assert.equal(run.status, 1);
-  assert.match(run.stderr, /"Probe Sans" — say which font/);
+  for (const command of ['verify', 'annotate']) {
+    const run = spawnSync(process.execPath, [BIN, command, 'Button', '--theme', path.join(dir, 'theme.ts'), '--shot', path.join(dir, 'shot.png')], { cwd: path.resolve(HERE, '..'), encoding: 'utf8' });
+    assert.equal(run.status, 1, command);
+    assert.match(run.stderr, /"Probe Sans" — say which font/, command);
+  }
 });

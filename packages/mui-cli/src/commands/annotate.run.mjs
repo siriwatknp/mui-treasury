@@ -98,13 +98,14 @@ export async function run(program, name, options) {
   }
   const propsKey = propsKeyOf(props);
   const themeFile = options.theme ? path.resolve(options.theme) : undefined;
+  const fonts = await (await import('../lib/fonts.mjs')).fontsForTheme(themeFile, options);
   const scheme = options.scheme === 'dark' ? 'dark' : 'light';
   const shot = path.resolve(options.shot ?? `annotate-${component.replace(/^Mui/, '')}${propsKey === 'base' ? '' : `-${propsKey.replace(/[=,]/g, '-')}`}${build.label ? `@${build.label}` : ''}.png`);
 
   const { withCapture } = await import('../lib/capture.mjs');
   const { out, render, selector, claims } = await withCapture(
     (runCapture, helpers) => drawSlot(runCapture, helpers, { component, slot, props, aspects, routes, scheme, demo }, (drawn) => helpers.screenshotDrawn(drawn.frame, shot)),
-    { themeFile, colorScheme: scheme, scale: 2, build, demoFile: demo?.file },
+    { themeFile, fonts, colorScheme: scheme, scale: 2, build, demoFile: demo?.file },
   );
   if (out.absent) {
     const label = component.replace(/^Mui/, '');
