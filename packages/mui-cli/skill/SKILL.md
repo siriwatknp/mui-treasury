@@ -83,7 +83,7 @@ Then stop and report. More checking past this point costs time without changing 
 
 - **`--json` when parsing:** every command returns `{ type, data }`.
 - **Always pass `--theme`.** Without it, values and placement assume plain MUI.
-- **Fonts are explicit.** A theme naming a font that is neither a system font nor MUI's default makes `verify` and `diff` exit 1 until you say which font to render with: `--font <package>` (an installed `@fontsource/…`) or `--font "Family=<file>"`. Use the font the app actually loads; ask the user when that isn't clear. `--skip-font` (fallback fonts) only when the user accepts it.
+- **Fonts are explicit.** A theme naming a font that is neither a system font nor MUI's default makes `verify`, `diff` and `annotate` exit 1 until you say which font to render with: `--font <package>` (an installed `@fontsource/…`) or `--font "Family=<file>"`. Use the font the app actually loads; ask the user when that isn't clear. `--skip-font` (fallback fonts) only when the user accepts it.
 - **"All inputs" / "all buttons" briefs include the bases users render directly:** a bare `InputBase`, or `Select input={<InputBase/>}`. Check them too.
 - **Render server:** the first rendering call starts it (~2s); later calls take ~0.2s for 5 idle minutes. `mui server stop` ends it.
 
