@@ -181,12 +181,16 @@ for (const build of BUILDS) {
       const file = path.join(build.checkout, edit.file);
       const original = fs.readFileSync(file, 'utf8');
       const { atime, mtime } = fs.statSync(file);
-      const measured = () => {
-        const r = annotate(...edit.args);
+      const shot = path.join(scratch, `${build.kind}-source-edit.png`);
+      const measured = (warm = true) => {
+        const r = mui(cwd, ['--json', 'annotate', ...edit.args, ...build.args, '--shot', shot], { inProcess: false });
         assert.equal(r.status, 0, r.out);
+        if (warm) {
+          assert.match(r.stderr, /render server warm/);
+        }
         return edit.read(r.data);
       };
-      const seen = [measured()];
+      const seen = [measured(false)];
       try {
         for (let round = 0; round < 3; round += 1) {
           fs.writeFileSync(file, original.replace(edit.from, edit.to));

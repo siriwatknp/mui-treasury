@@ -80,7 +80,9 @@ const handlers = {
 };
 
 const server = http.createServer((req, res) => {
-  touch();
+  if (req.url !== '/status') {
+    touch();
+  }
   let body = '';
   req.on('data', (chunk) => {
     body += chunk;
