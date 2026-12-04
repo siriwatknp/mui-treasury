@@ -93,6 +93,14 @@ test('a version build installs into its own folder, never reusing a copy found a
   await assert.rejects(resolveBuild({ cwd: folder('no-project'), flag: '0.0.0-missing' }), /could not install @mui\/material@0\.0\.0-missing/);
 });
 
+test('a PR commit with no build says how to render the PR another way', async (t) => {
+  cacheAt(t, path.join(folder('no-build-cache'), 'cache'));
+  await assert.rejects(
+    resolveBuild({ cwd: folder('no-project'), flag: 'https://pkg.pr.new/mui/material-ui/@mui/material@0000000' }),
+    /pkg\.pr\.new has no build for commit 0000000.*checkout of the PR/,
+  );
+});
+
 const fakeCheckout = (shared) => {
   const root = folder('material-ui');
   fs.writeFileSync(path.join(root, 'vitest.shared.mts'), shared(root));
