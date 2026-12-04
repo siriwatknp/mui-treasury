@@ -9,6 +9,8 @@ export function registerAnnotate(program) {
     .option('--aspects <list>', 'height, width, padding, gap, icon (comma list; default height,padding,gap,icon)')
     .option('--routes <file>', 'JSON of label routes keyed by height, width, padding-block, padding-inline, gap, icon (e.g. {"padding-block": {"gutter": "right", "shift": 20}}); pinned labels keep their place')
     .option('--theme <file>', 'render under this theme module (default-exports createTheme options)')
+    .option('--font <source...>', 'the font a custom family of the theme renders with: an installed package (@fontsource/inter) or "Family=file" (.woff2/.ttf); repeatable')
+    .option('--skip-font', 'render a custom theme font with its fallback fonts instead of failing')
     .option('--scheme <light|dark>', 'annotation colors for a light or dark page', 'light')
     .option(...BUILD_OPTION)
     .option('--demo <file|link>', 'render this demo (default export) instead of a generated <Component>: a local .tsx/.jsx or a GitHub link to one; a link pinned to a mui/material-ui commit renders that commit\'s PR build unless --build or "mui-cli".build in package.json picks another. Needed for a component newer than this CLI\'s data')
