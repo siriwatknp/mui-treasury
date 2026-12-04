@@ -29,9 +29,14 @@ const checkoutEntries = checkoutRoot ? existingEntries(cachedAlias(checkoutRoot)
 const sourceAlias = viteAlias(checkoutEntries);
 const fromSource = aliasCovers(checkoutEntries);
 const materialFolder = materialSource(checkoutEntries);
+const indexIn = (dir) => ['index.js', 'index.ts', 'index.tsx'].map((file) => path.join(dir, file)).find((file) => fs.existsSync(file)) ?? [];
+// a package index leaves out entries such as Unstable_* components, whose imports would then be found mid-render
 const sourceIndexes = checkoutEntries
   .filter(({ find, replacement }) => typeof find === 'string' && find.startsWith('@mui/') && !replacement.includes('node_modules'))
-  .flatMap(({ replacement }) => ['index.js', 'index.ts', 'index.tsx'].map((file) => path.join(replacement, file)).filter((file) => fs.existsSync(file)).slice(0, 1));
+  .flatMap(({ replacement }) => [
+    indexIn(replacement),
+    ...fs.readdirSync(replacement, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => indexIn(path.join(replacement, entry.name))),
+  ].flat());
 const sourceVersion = materialFolder ? JSON.parse(fs.readFileSync(path.join(materialFolder, '../package.json'), 'utf8')).version : null;
 const [release, prerelease] = sourceVersion ? sourceVersion.split(/-(.*)/) : [];
 const [major, minor, patch] = release ? release.split('.') : [];
