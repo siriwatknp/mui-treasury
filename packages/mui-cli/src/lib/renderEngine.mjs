@@ -240,6 +240,10 @@ export async function bootEngine({ hostRoot, themeDirs = [], materialDir = null,
   pruneUnused();
   const viteCache = viteCacheFor(buildKey(hostRoot, materialDir, checkoutRoot));
   process.env.MUI_CLI_VITE_CACHE = viteCache.dir;
+  const normalizePath = viteModule.normalizePath ?? viteModule.default?.normalizePath;
+  const checkoutPrefix = checkoutRoot ? `${normalizePath(checkoutRoot)}/` : null;
+  const loadedSource = new Map();
+  const mtimeOf = (file) => fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? null;
   let vite;
   let browser;
   try {
@@ -247,6 +251,20 @@ export async function bootEngine({ hostRoot, themeDirs = [], materialDir = null,
       root: HARNESS_DIR,
       configFile: path.join(HARNESS_DIR, 'vite.config.mjs'),
       logLevel: 'silent',
+      plugins: checkoutPrefix
+        ? [
+            {
+              name: 'mui-cli-checkout-source',
+              load(id) {
+                const file = id.split('?')[0];
+                if (file.startsWith(checkoutPrefix) && !file.includes('/node_modules/')) {
+                  loadedSource.set(file, mtimeOf(file));
+                }
+                return null;
+              },
+            },
+          ]
+        : [],
       server: { host: '127.0.0.1', port: 0, strictPort: false },
     });
     await vite.listen();
@@ -293,6 +311,12 @@ export async function bootEngine({ hostRoot, themeDirs = [], materialDir = null,
         changed.push(file);
       }
       seen.set(file, mtime);
+    }
+    for (const [file, mtime] of loadedSource) {
+      if (mtimeOf(file) !== mtime) {
+        loadedSource.delete(file);
+        changed.push(file);
+      }
     }
     if (changed.length) {
       for (const file of changed) {

@@ -24,6 +24,27 @@ after(() => {
   fs.rmSync(scratch, { recursive: true, force: true });
 });
 
+const SOURCE_EDITS = {
+  'checkout-material': {
+    file: 'packages/mui-material/src/Button/Button.js',
+    from: "padding: '6px 8px'",
+    to: "padding: '6px 18px'",
+    args: ['Button'],
+    read: (data) => label(data, 'band', 'x', 'padding'),
+    before: '8px',
+    after: '18px',
+  },
+  'checkout-x': {
+    file: 'packages/x-tree-view/src/TreeItem/TreeItem.tsx',
+    from: 'padding: theme.spacing(0.5, 1)',
+    to: 'padding: theme.spacing(1.5, 1)',
+    args: ['TreeItem', '--slot', 'content'],
+    read: (data) => label(data, 'band', 'y', 'padding'),
+    before: '4px',
+    after: '12px',
+  },
+};
+
 const once = (fn) => {
   let result;
   return () => (result ??= fn());
@@ -155,6 +176,31 @@ for (const build of BUILDS) {
   }
 
   if (build.checkout) {
+    test(name('a source edit shows in the next run, and its revert in the one after'), () => {
+      const edit = SOURCE_EDITS[build.kind];
+      const file = path.join(build.checkout, edit.file);
+      const original = fs.readFileSync(file, 'utf8');
+      const { atime, mtime } = fs.statSync(file);
+      const measured = () => {
+        const r = annotate(...edit.args);
+        assert.equal(r.status, 0, r.out);
+        return edit.read(r.data);
+      };
+      const seen = [measured()];
+      try {
+        for (let round = 0; round < 3; round += 1) {
+          fs.writeFileSync(file, original.replace(edit.from, edit.to));
+          seen.push(measured());
+          fs.writeFileSync(file, original);
+          seen.push(measured());
+        }
+      } finally {
+        fs.writeFileSync(file, original);
+        fs.utimesSync(file, atime, mtime);
+      }
+      assert.deepEqual(seen, [edit.before, ...Array(3).fill([edit.after, edit.before]).flat()]);
+    });
+
     test(name('nothing is written into the checkout'), () => {
       assert.equal(execFileSync('git', ['-C', build.checkout, 'status', '--porcelain'], { encoding: 'utf8' }), '');
       assert.deepEqual(changedSince(build.checkout), []);

@@ -125,9 +125,9 @@ export default {
     include: ['prop-types', 'react-is', 'hoist-non-react-statics', 'react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', ...new Set(muiEntries)],
   },
   server: {
-    // theme files are not Vite's to watch: the render engine drops their modules and reloads a page between renders
+    // theme files and a checkout's source are not Vite's to watch: the render engine drops their modules and reloads a page between renders
     // (renderEngine `ready`); a Vite reload could land in the middle of one
-    watch: { ignored: [...(process.env.MUI_CLI_THEME_DIR ? process.env.MUI_CLI_THEME_DIR.split(path.delimiter) : []), ...cliWritten, process.env.MUI_CLI_VITE_CACHE].filter(Boolean).map((dir) => `${dir}/**`) },
+    watch: { ignored: [...(process.env.MUI_CLI_THEME_DIR ? process.env.MUI_CLI_THEME_DIR.split(path.delimiter) : []), ...cliWritten, process.env.MUI_CLI_VITE_CACHE, checkoutRoot].filter(Boolean).map((dir) => `${dir}/**`) },
     fs: {
       // /@fs/ + raw-file serves: package root, the host project and its workspace root (peer deps and the
       // font packages --font names live there; pnpm keeps them in the workspace root's store), and the --theme dir
