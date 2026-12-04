@@ -83,6 +83,18 @@ test('2. a run past the server cap renders in its own process and stops no serve
   assert.equal(alive(pid), true);
 });
 
+test('2. an idle server does not count toward the cap, and the status names each server build', async () => {
+  mui(cwd, ['server', 'stop']);
+  assert.equal((await annotateButton(release, { inProcess: false })).status, 0);
+  const pid = serverPidOf(release);
+  const next = await muiAsync(cwd, ['--json', 'annotate', 'Button', ...pr.args], { inProcess: false, env: { MUI_CLI_SERVER_CAP: '1' } });
+  assert.equal(next.data?.renderedWith.material, pr.material);
+  assert.doesNotMatch(next.stderr, /rendering in-process/);
+  assert.equal(alive(pid), true);
+  const listed = mui(cwd, ['--json', 'server']).data.servers.map((server) => `${server.build.kind} ${server.build.version}`).sort();
+  assert.deepEqual(listed, [`pr ${pr.material}`, `version ${release.material}`]);
+});
+
 test('3. two cold runs of the same build end on one install and leave nothing half-written', async () => {
   const runs = await Promise.all([annotateButton(cold, { cache: coldCache }), annotateButton(cold, { cache: coldCache })]);
   assert.deepEqual(materialOf(runs), [COLD, COLD]);

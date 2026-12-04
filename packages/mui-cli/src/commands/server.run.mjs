@@ -24,6 +24,7 @@ export async function run(program, action = 'status') {
     return;
   }
   for (const server of status.servers) {
-    console.log(`render server running (pid ${server.pid}, ${server.sessions} open sessions) — stops after ${Math.round(status.idleMs / 60000)} idle minutes`);
+    const build = server.build ? `${server.build.kind} @mui/material ${server.build.version}, ` : '';
+    console.log(`render server running (pid ${server.pid}, ${build}${server.sessions} open sessions) — stops after ${Math.round(status.idleMs / 60000)} idle minutes`);
   }
 }
