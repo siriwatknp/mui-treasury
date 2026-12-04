@@ -30,8 +30,7 @@ const sourceAlias = viteAlias(checkoutEntries);
 const fromSource = aliasCovers(checkoutEntries);
 const materialFolder = materialSource(checkoutEntries);
 const indexIn = (dir) => ['index.js', 'index.ts', 'index.tsx'].map((file) => path.join(dir, file)).find((file) => fs.existsSync(file)) ?? [];
-// a package index leaves out entries such as Unstable_* components, whose imports would then be found mid-render
-const sourceIndexes = checkoutEntries
+const everySourceComponentIndex = checkoutEntries
   .filter(({ find, replacement }) => typeof find === 'string' && find.startsWith('@mui/') && !replacement.includes('node_modules'))
   .flatMap(({ replacement }) => [
     indexIn(replacement),
@@ -121,7 +120,7 @@ export default {
   // the docs' static files the demos reference (avatars, card images), shipped by sync-compositions
   publicDir: path.resolve(fileURLToPath(import.meta.url), '../../data/material/public'),
   optimizeDeps: {
-    ...(checkoutRoot ? { rolldownOptions: { moduleTypes: { '.js': 'jsx' } }, entries: ['capture.html', ...sourceIndexes] } : {}),
+    ...(checkoutRoot ? { rolldownOptions: { moduleTypes: { '.js': 'jsx' } }, entries: ['capture.html', ...everySourceComponentIndex] } : {}),
     include: ['prop-types', 'react-is', 'hoist-non-react-statics', 'react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', ...new Set(muiEntries)],
   },
   server: {
