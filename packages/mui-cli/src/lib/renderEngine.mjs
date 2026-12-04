@@ -13,6 +13,22 @@ export const MEASURE_STACK_HINT =
 
 const requireHere = createRequire(import.meta.url);
 
+const RENDER_PEERS = ['vite', '@vitejs/plugin-react', 'react', 'react-dom', '@emotion/react', '@emotion/styled', 'playwright-core'];
+
+export function checkRenderPeers() {
+  const missing = RENDER_PEERS.filter((name) => {
+    try {
+      import.meta.resolve(name);
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  if (missing.length) {
+    throw new Error(`${missing.join(', ')} not found — ${MEASURE_STACK_HINT}`);
+  }
+}
+
 export async function importPeer(name) {
   try {
     return await import(pathToFileURL(requireHere.resolve(name)).href);

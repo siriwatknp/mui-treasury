@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildKey } from './cache.mjs';
-import { bootEngine, helpersFor, runOn } from './renderEngine.mjs';
+import { bootEngine, checkRenderPeers, helpersFor, runOn } from './renderEngine.mjs';
 
 const PKG_ROOT = path.resolve(fileURLToPath(import.meta.url), '../../..');
 const SERVER_ENTRY = path.join(PKG_ROOT, 'src/lib/renderServer.mjs');
@@ -138,6 +138,7 @@ async function noteBuild(build, note) {
  * @param {{ themeFile?: string, colorScheme?: 'light' | 'dark', scale?: number, width?: number, build?: { kind: string, version: string, path: string }, demoFile?: string }} [options]
  */
 export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts = [], colorScheme, scale = 1, width = 900, build = null, demoFile = null } = {}) {
+  checkRenderPeers();
   const { step, note } = await import('./progress.mjs');
   const { cliMaterial, resolveBuild } = await import('./build.mjs');
   const hostRoot = process.cwd();

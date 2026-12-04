@@ -37,6 +37,15 @@ test('a build whose style record cannot be recorded falls back to the shipped re
   assert.equal(loadSeams().$source.mui, shipped('seams.json').$source.mui);
 });
 
+test('a build none of whose components load says why, instead of blaming a moved file', async () => {
+  const project = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'record-unloadable-')));
+  const material = path.join(project, 'node_modules/@mui/material');
+  fs.mkdirSync(path.join(material, 'Button'), { recursive: true });
+  fs.writeFileSync(path.join(material, 'package.json'), JSON.stringify({ name: '@mui/material', version: '9.0.0' }));
+  fs.writeFileSync(path.join(material, 'Button/index.mjs'), "import 'a-package-this-build-lacks';\nexport default null;\n");
+  await assert.rejects(extract(project), /1 of 1 components failed to load.*a-package-this-build-lacks/);
+});
+
 test('the CLI copy reads the shipped record only while it is the version that record describes', async (t) => {
   const xdg = fs.mkdtempSync(path.join(os.tmpdir(), 'record-cli-copy-'));
   const before = process.env.XDG_CACHE_HOME;
