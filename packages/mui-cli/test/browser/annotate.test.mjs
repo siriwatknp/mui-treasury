@@ -30,6 +30,15 @@ test('gap and icon appear when the component has them; a shared side ladders out
   assert.ok(data.items.some((i) => i.icon && i.label === '22px'));
 });
 
+test('margin is drawn by default when the component styles a margin, and on request with --aspects', () => {
+  const margins = (data) => data.items.filter((i) => i.tone === 'margin').map((i) => `${i.measures}=${i.label}`);
+  const middle = annotate('Divider', '--props', 'variant=middle');
+  assert.equal(middle.status, 0);
+  assert.deepEqual(margins(middle.data), ['x=16px']);
+  assert.deepEqual(margins(annotate('Divider', '--props', 'variant=middle', '--aspects', 'height').data), []);
+  assert.deepEqual(margins(annotate('Divider', '--props', 'variant=middle', '--aspects', 'height,margin').data), ['x=16px']);
+});
+
 test('--strict exits 1 when routes force labels onto each other', () => {
   const routes = path.join(dir, 'routes.json');
   fs.writeFileSync(routes, JSON.stringify({ 'padding-block': { gutter: 'right' }, height: { gutter: 'right' } }));
