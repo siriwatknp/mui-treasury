@@ -4,8 +4,8 @@ import { resolveToken, xProductLabel } from '../lib/aliases.mjs';
 import { jsonOut } from '../lib/json.mjs';
 import { parsePropsKey } from '../lib/match.mjs';
 
-const ASPECTS = ['height', 'width', 'padding', 'gap', 'icon'];
-const DEFAULT_ASPECTS = 'height,padding,gap,icon';
+const ASPECTS = ['height', 'width', 'padding', 'margin', 'gap', 'icon'];
+const DEFAULT_ASPECTS = ['height', 'padding', 'gap', 'icon'];
 
 /**
  * Claims for one element. Routes come only from --routes (pinned); everything else is left for the
@@ -19,6 +19,10 @@ export function claimsFor(selector, aspects, routes = {}) {
     padding: [
       { on: selector, aspect: 'padding', axis: 'block', key: 'padding-block' },
       { on: selector, aspect: 'padding', axis: 'inline', key: 'padding-inline' },
+    ],
+    margin: [
+      { on: selector, aspect: 'margin', axis: 'block', key: 'margin-block' },
+      { on: selector, aspect: 'margin', axis: 'inline', key: 'margin-inline' },
     ],
     gap: [{ on: selector, aspect: 'gap', key: 'gap' }],
     icon: [{ on: selector, aspect: 'icon', key: 'icon' }],
@@ -64,8 +68,8 @@ export async function run(program, name, options) {
     throw new Error(`${target.label} is MUI X — style rows cover ${covered} for now; \`mui demos ${target.product}\` lists its demos`);
   }
   const component = target?.component ?? `Mui${bareName}`;
-  const aspects = (options.aspects ?? DEFAULT_ASPECTS).split(',').map((a) => a.trim());
-  const unknown = aspects.filter((a) => !ASPECTS.includes(a));
+  const asked = options.aspects?.split(',').map((a) => a.trim());
+  const unknown = (asked ?? []).filter((a) => !ASPECTS.includes(a));
   if (unknown.length) {
     throw new Error(`unknown aspect ${unknown.join(', ')} — use ${ASPECTS.join(', ')}`);
   }
@@ -92,6 +96,9 @@ export async function run(program, name, options) {
   const { renderFor, slotsOf, propsKeyOf } = await import('../lib/renders.mjs');
   const known = (await slotsOf(component)).length > 0;
   const slot = options.slot ?? 'root';
+  const { loadSeams } = await import('../lib/seams.mjs');
+  const stylesMargin = (loadSeams().byComponent.get(component) ?? []).some((row) => row.slot === slot && !row.internal && /^margin/.test(row.prop));
+  const aspects = asked ?? [...DEFAULT_ASPECTS, ...(stylesMargin ? ['margin'] : [])];
   if (!demo) {
     // a slot that can't be shown fails before the render starts
     renderFor(component, { props, slot });

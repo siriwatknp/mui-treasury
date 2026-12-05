@@ -3,11 +3,11 @@ import { BUILD_OPTION } from './buildOption.mjs';
 export function registerAnnotate(program) {
   program
     .command('annotate <component>')
-    .description('Render a component with its measurements drawn on it (size, padding, gap, icon) → PNG; reports label collisions')
+    .description('Render a component with its measurements drawn on it (size, padding, margin, gap, icon) → PNG; reports label collisions')
     .option('--props <k=v,…>', 'the variant to render (e.g. size=small,variant=outlined)')
     .option('--slot <name>', 'annotate this slot instead of the root')
-    .option('--aspects <list>', 'height, width, padding, gap, icon (comma list; default height,padding,gap,icon)')
-    .option('--routes <file>', 'JSON of label routes keyed by height, width, padding-block, padding-inline, gap, icon (e.g. {"padding-block": {"gutter": "right", "shift": 20}}); pinned labels keep their place')
+    .option('--aspects <list>', 'height, width, padding, margin, gap, icon (comma list; default height,padding,gap,icon, plus margin when the component styles one)')
+    .option('--routes <file>', 'JSON of label routes keyed by height, width, padding-block, padding-inline, margin-block, margin-inline, gap, icon (e.g. {"padding-block": {"gutter": "right", "shift": 20}}); pinned labels keep their place')
     .option('--theme <file>', 'render under this theme module (default-exports createTheme options)')
     .option('--font <source...>', 'the font a custom family of the theme renders with: an installed package (@fontsource/inter) or "Family=file" (.woff2/.ttf); repeatable')
     .option('--skip-font', 'render a custom theme font with its fallback fonts instead of failing')

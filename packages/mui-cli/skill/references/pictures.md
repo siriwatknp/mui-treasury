@@ -3,7 +3,7 @@
 Open every PNG it prints and look at it before telling the user a theme is right. `--shot <file>` sets the path. For a component under the theme in all its uses (variants, its docs demos, compositions, real content), look at the sheet `mui verify <Component> --all --theme <file>` prints.
 
 ```bash
-mui annotate Button --props size=small --theme ./src/theme.ts  # the component with its height, padding, gap and icon drawn on it (--aspects adds width)
+mui annotate Button --props size=small --theme ./src/theme.ts  # the component with its height, padding, gap and icon drawn on it, plus its margin when it styles one (--aspects adds width or margin)
 ```
 
 MUI X Data Grid: `--slot` names the theme key (`styleOverrides.<slot>`, e.g. `cell`, `columnHeader`, `toolbar`, `cellCheckbox`, `skeletonLoadingOverlay`, `editInputCell`, `root--densityCompact`). Each slot renders on a grid set up to show it (checkbox selection, loading, editing, column groups, the column menu or columns panel opened…). A slot only Pro/Premium, a drag or a focus shows says so instead of drawing; a slot not in the render, hidden or 0-sized exits 1 with which one. `DataGridPro` / `DataGridPremium` share the `MuiDataGrid` key. Slots only they render (pinned columns/rows, row grouping, aggregation, tree data, detail panel, reorder, header filters, cell selection, pivot sidebar, AI assistant) draw on a `DataGridPremium` when the project has `@mui/x-data-grid-premium` (else annotate names the package to add); without a license key MUI's "missing license" watermark shows in the picture.
