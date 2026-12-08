@@ -58,7 +58,7 @@ export async function run(program) {
   const chrome = chromeStatus();
   const measure = {
     ok: missingMeasure.length === 0 && chrome !== 'missing',
-    warn: chrome === 'unknown' ? 'could not detect Google Chrome on this platform — --measure needs it installed' : null,
+    warn: chrome === 'unknown' ? 'could not detect Google Chrome on this platform — rendering needs it installed' : null,
     fix: missingMeasure.length
       ? `npm i -D ${missingMeasure.join(' ')}${chrome === 'missing' ? '  (and install Google Chrome)' : ''}`
       : chrome === 'missing'
@@ -66,7 +66,7 @@ export async function run(program) {
         : null,
   };
   const icons = versionOf('@mui/icons-material');
-  const iconsNote = icons ? null : '@mui/icons-material not installed — docs demos that import it (SpeedDial, many compositions) fail to render in `verify --all`. fix: npm i @mui/icons-material';
+  const iconsNote = icons ? null : '@mui/icons-material not installed — docs demos that import it fail to render. fix: npm i @mui/icons-material';
   const broken = versions.some((v) => v.level === 'error') || !measure.ok;
 
   if (program.opts().json) {
@@ -78,7 +78,7 @@ export async function run(program) {
   for (const v of versions) {
     console.log(`${MARKS[v.level]} ${v.message}`);
   }
-  console.log(`${measure.ok ? '✓' : '✗'} --measure (render + verify in Chrome)`);
+  console.log(`${measure.ok ? '✓' : '✗'} rendering in Chrome (annotate)`);
   if (measure.warn) {
     console.log(`    ⚠ ${measure.warn}`);
   }

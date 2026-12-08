@@ -86,15 +86,14 @@ export async function run(program, name, options) {
   }
   const { shippedComponents } = await import('../lib/seams.mjs');
   if (!demo && !shippedComponents().has(component)) {
-    throw new Error(`unknown component: ${name} — this CLI has no recipe for it (\`mui component\` lists the ones it has); for a component newer than this CLI's data, such as one a PR adds, pass --demo <file|link> with a demo that renders it`);
+    throw new Error(`unknown component: ${name} — this CLI has no recipe for it; for a component newer than this CLI's data, such as one a PR adds, pass --demo <file|link> with a demo that renders it`);
   }
   const { selectBuild } = await import('../lib/styleRecord.mjs');
   const build = await selectBuild({ flag: options.build, demoLink: demo?.impliedBuild });
   if (demo?.impliedBuild && options.build === undefined && build.kind !== 'pr') {
     note('🔗', `the --demo link is pinned to a material-ui commit, but "mui-cli".build in package.json picks the ${build.kind} build: pass --build ${demo.impliedBuild} to render that commit's PR build`);
   }
-  const { renderFor, slotsOf, propsKeyOf } = await import('../lib/renders.mjs');
-  const known = (await slotsOf(component)).length > 0;
+  const { renderFor, propsKeyOf } = await import('../lib/renders.mjs');
   const slot = options.slot ?? 'root';
   const { loadGraph, loadSeams } = await import('../lib/seams.mjs');
   const { graph } = loadGraph();
@@ -121,8 +120,7 @@ export async function run(program, name, options) {
     const label = component.replace(/^Mui/, '');
     const why = { missing: 'is not in this render', hidden: 'is in this render but hidden (visibility: hidden — shown on hover or in a state)', empty: 'is in this render but has no size (0×0)' }[out.absent];
     const fix = demo ? `check that ${demo.label} renders it (a closed popup is opened by clicking its trigger)` : 'pass --props that show it';
-    const where = known ? `; \`mui component ${label} --slot ${slot}\` lists the selectors it is styled under` : '';
-    throw new Error(`${label} ${slot} ${why} — ${fix}${where}`);
+    throw new Error(`${label} ${slot} ${why} — ${fix}`);
   }
   const collided = out.collisions.labelOverLabel.length + out.collisions.labelOverComponent.length;
   if (options.strict && collided) {
