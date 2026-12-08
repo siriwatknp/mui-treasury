@@ -1,6 +1,6 @@
 # Pictures: annotate
 
-Open every PNG it prints and look at it before telling the user a theme is right. `--shot <file>` sets the path. For a component under the theme in all its uses (variants, its docs demos, compositions, real content), look at the sheet `mui verify <Component> --all --theme <file>` prints.
+Open every PNG it prints and look at it before you describe the result. `--shot <file>` sets the path. `--theme <file>` renders under a theme module; when the theme names a custom font family, pass `--font <package>` (e.g. `@fontsource/inter`) or `--font "Family=<file>"`, or `--skip-font` to accept the fallback fonts.
 
 ```bash
 mui annotate Button --props size=small --theme ./src/theme.ts  # the component with its height, padding, gap and icon drawn on it, plus its margin when it styles one (--aspects adds width or margin)
@@ -24,4 +24,4 @@ Working in a material-ui or mui-x clone (any branch, a checked-out PR too): run 
 
 Testing a Material UI PR or another release: `--build` renders with that build instead of the project's, e.g. `mui annotate Button --build https://pkg.pr.new/mui/material-ui/@mui/material@<commit>` (pinned link) or `--build 9.3.0`. Run it once per version and compare the PNGs, which are named `…@<version>.png`. Every run prints its build, and `--json` carries it as `build` (kind, version, folder), so check it to confirm which build rendered. The first use installs the build (~5s); after that it's cached.
 
-A component the PR adds (one `mui component` doesn't list, e.g. Menu2) needs a demo that renders it: pass the PR's docs demo link, pinned to the commit, with `--demo`, e.g. `mui annotate Menu2Item --demo https://github.com/mui/material-ui/blob/<commit>/docs/data/material/components/menu2/demos/basic/BasicMenu2.tsx`. The link also picks that commit's PR build (unless `--build` or `"mui-cli".build` in package.json picks another; the run then says so), and a closed menu is opened by clicking its trigger. `--demo` also takes a local `.tsx` file, to annotate a component inside your own composition.
+A component the PR adds (one this CLI's release doesn't know, e.g. Menu2) needs a demo that renders it: pass the PR's docs demo link, pinned to the commit, with `--demo`, e.g. `mui annotate Menu2Item --demo https://github.com/mui/material-ui/blob/<commit>/docs/data/material/components/menu2/demos/basic/BasicMenu2.tsx`. The link also picks that commit's PR build (unless `--build` or `"mui-cli".build` in package.json picks another; the run then says so), and a closed menu is opened by clicking its trigger. `--demo` also takes a local `.tsx` file, to annotate a component inside your own composition.
