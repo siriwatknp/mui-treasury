@@ -96,8 +96,11 @@ export async function run(program, name, options) {
   const { renderFor, slotsOf, propsKeyOf } = await import('../lib/renders.mjs');
   const known = (await slotsOf(component)).length > 0;
   const slot = options.slot ?? 'root';
-  const { loadSeams } = await import('../lib/seams.mjs');
-  const stylesMargin = (loadSeams().byComponent.get(component) ?? []).some((row) => row.slot === slot && !row.internal && /^margin/.test(row.prop));
+  const { loadGraph, loadSeams } = await import('../lib/seams.mjs');
+  const { graph } = loadGraph();
+  const { byComponent } = loadSeams();
+  const withBases = (name, seen = new Set()) => (seen.has(name) ? [] : (seen.add(name), [name, ...[graph[name]?.extends ?? []].flat().flatMap((base) => withBases(base, seen))]));
+  const stylesMargin = withBases(component).some((name) => (byComponent.get(name) ?? []).some((row) => row.slot === slot && !row.internal && /^margin/.test(row.prop)));
   const aspects = asked ?? [...DEFAULT_ASPECTS, ...(stylesMargin ? ['margin'] : [])];
   if (!demo) {
     // a slot that can't be shown fails before the render starts

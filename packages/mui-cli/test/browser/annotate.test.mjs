@@ -37,6 +37,7 @@ test('margin is drawn by default when the component styles a margin, and on requ
   assert.deepEqual(margins(middle.data), ['x=16px']);
   assert.deepEqual(margins(annotate('Divider', '--props', 'variant=middle', '--aspects', 'height').data), []);
   assert.deepEqual(margins(annotate('Divider', '--props', 'variant=middle', '--aspects', 'height,margin').data), ['x=16px']);
+  assert.deepEqual(margins(annotate('DialogTitle', '--props', 'gutterBottom=true').data), ['y=7px'], 'a margin the component inherits from Typography counts');
 });
 
 test('--strict exits 1 when routes force labels onto each other', () => {
