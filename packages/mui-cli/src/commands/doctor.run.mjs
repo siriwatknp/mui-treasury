@@ -65,10 +65,12 @@ export async function run(program) {
         ? 'install Google Chrome'
         : null,
   };
+  const icons = versionOf('@mui/icons-material');
+  const iconsNote = icons ? null : '@mui/icons-material not installed — docs demos that import it (SpeedDial, many compositions) fail to render in `verify --all`. fix: npm i @mui/icons-material';
   const broken = versions.some((v) => v.level === 'error') || !measure.ok;
 
   if (program.opts().json) {
-    jsonOut('doctor', { cli: cliVersion, node: process.versions.node, builtWith: builtWith(), installed, versions, chrome, measure });
+    jsonOut('doctor', { cli: cliVersion, node: process.versions.node, builtWith: builtWith(), installed, icons, versions, chrome, measure });
     process.exitCode = broken ? 1 : 0;
     return;
   }
@@ -82,6 +84,9 @@ export async function run(program) {
   }
   if (measure.fix) {
     console.log(`    fix: ${measure.fix}`);
+  }
+  if (iconsNote) {
+    console.log(`⚠ ${iconsNote}`);
   }
   console.log(broken ? '\nfix the ✗ items above, then re-run `mui doctor`' : '\nready');
   process.exitCode = broken ? 1 : 0;
