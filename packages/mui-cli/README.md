@@ -23,7 +23,7 @@ npx mui install --skill   # writes the skill to .claude/skills/mui-cli (Claude C
 npx mui doctor            # checks the project and the setup
 ```
 
-The CLI renders through the project's own `react`, `react-dom`, `@emotion/react` and `@emotion/styled`. Docs demos need `@mui/icons-material`; skip it if the project already has it. Restart the agent session after installing the skill.
+The CLI renders through the project's own `react`, `react-dom`, `@emotion/react` and `@emotion/styled`. `@mui/icons-material` is needed to render docs demos that import icons; skip it if the project already has it. Restart the agent session after installing the skill.
 
 ## Try it
 
