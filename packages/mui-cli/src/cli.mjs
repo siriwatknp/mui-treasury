@@ -18,7 +18,7 @@ import { resolveToken } from './lib/aliases.mjs';
 
 const pkg = createRequire(import.meta.url)('../package.json');
 
-const PUBLIC = [registerDoctor, registerDemos, registerInstall, registerAnnotate];
+const PUBLIC = { doctor: registerDoctor, demos: registerDemos, install: registerInstall, annotate: registerAnnotate };
 const EXPERIMENTAL = {
   showcase: registerShowcase,
   component: registerComponent,
@@ -31,10 +31,23 @@ const EXPERIMENTAL = {
   recommend: registerRecommend,
 };
 
-const firstWord = (argv) => argv.slice(2).find((a) => !a.startsWith('-'));
+const commandIndex = (argv) => argv.findIndex((a, n) => n >= 2 && !a.startsWith('-'));
+
+/** Why the command `argv` asks for is held back, or null. */
+function heldBack(argv) {
+  const i = commandIndex(argv);
+  const word = argv[i] === 'help' ? argv[i + 1] : argv[i];
+  if (Object.hasOwn(EXPERIMENTAL, word)) {
+    return `\`mui ${word}\` is experimental: set MUI_CLI_EXPERIMENTAL=1 to use it`;
+  }
+  if (i !== -1 && !Object.hasOwn(PUBLIC, argv[i]) && argv[i] !== 'help' && resolveToken(argv[i])) {
+    return `\`mui ${argv[i]}\` is short for the experimental \`mui component ${argv[i]}\`: set MUI_CLI_EXPERIMENTAL=1 to use it, or try \`mui demos ${argv[i]}\``;
+  }
+  return null;
+}
 
 function expandAlias(argv, commands) {
-  const i = argv.findIndex((a, n) => n >= 2 && !a.startsWith('-'));
+  const i = commandIndex(argv);
   if (i === -1 || commands.has(argv[i]) || !commands.has('component') || !resolveToken(argv[i])) {
     return argv;
   }
@@ -50,13 +63,13 @@ export function run(argv) {
     .option('--json', 'typed JSON envelope output')
     .showHelpAfterError();
   const experimental = process.env.MUI_CLI_EXPERIMENTAL === '1';
-  const held = firstWord(argv);
-  if (!experimental && Object.hasOwn(EXPERIMENTAL, held)) {
-    console.error(`\`mui ${held}\` is experimental: set MUI_CLI_EXPERIMENTAL=1 to use it`);
+  const held = experimental ? null : heldBack(argv);
+  if (held) {
+    console.error(held);
     process.exitCode = 1;
     return;
   }
-  PUBLIC.forEach((register) => register(program));
+  Object.values(PUBLIC).forEach((register) => register(program));
   if (experimental) {
     Object.values(EXPERIMENTAL).forEach((register) => register(program));
   }

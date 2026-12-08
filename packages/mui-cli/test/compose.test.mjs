@@ -43,7 +43,7 @@ test('--theme wraps with ThemeProvider and a relative theme import; -o writes th
   fs.writeFileSync(path.join(dir, 'my-theme.ts'), 'export default {};\n');
   const outFile = path.join(dir, 'composed.tsx');
   const msg = run('demos', 'Switch:BasicSwitches', '--theme', path.join(dir, 'my-theme.ts'), '-o', outFile);
-  assert.match(msg, /composed 1 demos → /);
+  assert.match(msg, /composed 1 demo → /);
   const out = fs.readFileSync(outFile, 'utf8');
   assert.ok(out.includes("import themeOptions from './my-theme';"));
   assert.ok(out.includes('<ThemeProvider theme={createTheme(themeOptions)}>'));
@@ -69,6 +69,24 @@ test('bad picks refuse with candidates / format error', () => {
       return true;
     },
   );
+});
+
+test('demos refuses what it cannot compose instead of printing an empty file or ignoring flags', () => {
+  const failure = (...args) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8' });
+  for (const [args, message] of [
+    [['demos', 'Button:'], /name the demos to compose/],
+    [['demos', 'charts:LineDataset'], /pick its demos as charts\/<feature>:<Demo>/],
+    [['demos', 'Button', '-o', path.join(os.tmpdir(), 'never.tsx')], /--theme and -o compose demos: name them/],
+    [['demos', 'data-grid', 'filtering', 'QuickFilteringGrid', 'extra'], /takes one demo argument/],
+  ]) {
+    const r = failure(...args);
+    assert.equal(r.status, 1, args.join(' '));
+    assert.match(r.stderr, message);
+  }
+});
+
+test('MUI X picks resolve the product the same way the positional form does', () => {
+  assert.equal(run('demos', 'DataGrid/filtering:QuickFilteringGrid'), run('demos', 'data-grid/filtering:QuickFilteringGrid'));
 });
 
 test('a comma list in the demo slot composes that component\'s demos, the same as picks', () => {

@@ -21,7 +21,7 @@ export async function composePicks(program, pairs, options) {
   for (const { component, demo } of pairs) {
     const page = await pageForPick(component);
     if (!page) {
-      console.error(`no docs demos synced for ${component} — see \`mui component\` for the list`);
+      console.error(`no docs demos synced for ${component} — check the name (\`mui demos <Component>\` lists a component's demos; MUI X picks are <product>/<feature>:<Demo>)`);
       process.exitCode = 1;
       return;
     }
@@ -150,7 +150,7 @@ export async function composePicks(program, pairs, options) {
       process.exitCode = 1;
       return;
     }
-    console.log(`copied ${pairs.length} composed demos (${source.split('\n').length} lines) to clipboard`);
+    console.log(`copied ${pairs.length} composed demo${pairs.length === 1 ? '' : 's'} (${source.split('\n').length} lines) to clipboard`);
     notes.forEach((n) => console.log(n));
     assetNote(false).forEach((n) => console.log(n));
     return;
@@ -159,7 +159,7 @@ export async function composePicks(program, pairs, options) {
     const out = path.resolve(options.out);
     fs.writeFileSync(out, source);
     writeAssets(out);
-    console.log(`composed ${pairs.length} demos → ${out} (${source.split('\n').length} lines)`);
+    console.log(`composed ${pairs.length} demo${pairs.length === 1 ? '' : 's'} → ${out} (${source.split('\n').length} lines)`);
     notes.forEach((n) => console.log(n));
     assetNote(true).forEach((n) => console.log(n));
     return;

@@ -10,7 +10,12 @@ function pairsOfPick(pick) {
     throw new Error(`composing across components takes Component:Demo for every argument, got: ${pick}`);
   }
   const raw = pick.slice(0, colon);
-  const component = raw.includes('/') ? raw : (resolveToken(raw)?.component ?? (raw.startsWith('Mui') ? raw : `Mui${raw}`));
+  const slash = raw.indexOf('/');
+  const target = resolveToken(slash === -1 ? raw : raw.slice(0, slash));
+  if (target?.kind === 'x' && slash === -1) {
+    throw new Error(`${target.label} is MUI X — pick its demos as ${target.product}/<feature>:<Demo>`);
+  }
+  const component = slash !== -1 ? `${target?.kind === 'x' ? target.product : raw.slice(0, slash)}${raw.slice(slash)}` : (target?.component ?? (raw.startsWith('Mui') ? raw : `Mui${raw}`));
   return pick
     .slice(colon + 1)
     .split(',')
@@ -18,9 +23,18 @@ function pairsOfPick(pick) {
     .map((demo) => ({ component, demo }));
 }
 
+function requireDemoToCompose(demo, options, usage) {
+  if (!demo && (options.theme || options.out)) {
+    throw new Error(`--theme and -o compose demos: name them, \`${usage}\``);
+  }
+}
+
 const composing = (demo, options) => Boolean(demo && (demo.includes(',') || options.theme || options.out));
 
 async function compose(program, pairs, options) {
+  if (!pairs.length) {
+    throw new Error('name the demos to compose, e.g. `mui demos Button BasicButtons,OutlinedButtons`');
+  }
   const { composePicks } = await import('../lib/composePicks.mjs');
   await composePicks(program, pairs, options);
 }
@@ -44,10 +58,15 @@ export async function run(program, name, rest, options) {
       await compose(program, pairsOfPick(`${target.component}:${demo}`), options);
       return;
     }
+    requireDemoToCompose(demo, options, `mui demos ${target.label} <Demo>`);
     await handleCoreDemos(program, target.component, { demo, js: options.js, copy: options.copy });
     return;
   }
-  const [feature, demo] = rest;
+  const [feature, demo, extra] = rest;
+  if (extra) {
+    throw new Error(`\`mui demos ${target.label} <feature> <Demo>\` takes one demo argument (a comma list composes several), got also: ${extra}`);
+  }
+  requireDemoToCompose(demo, options, `mui demos ${target.product} <feature> <Demo>`);
   const { xProduct, xDemosFor, xAllDemos } = await import('../lib/demosX.mjs');
   const { renderDemoList, printOneDemo } = await import('../lib/xRender.mjs');
   const { product, label } = target;

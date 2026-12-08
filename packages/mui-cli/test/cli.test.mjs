@@ -23,9 +23,14 @@ const listed = (help) => [...help.split('Commands:')[1].matchAll(/^ {2}([a-z-]+)
 
 test('without MUI_CLI_EXPERIMENTAL only the public commands exist', () => {
   assert.deepEqual(listed(mui(['--help']).stdout), ['doctor', 'demos', 'install', 'annotate', 'help']);
-  const held = mui(['verify', 'Button']);
-  assert.equal(held.status, 1);
-  assert.match(held.stderr, /`mui verify` is experimental: set MUI_CLI_EXPERIMENTAL=1/);
+  for (const args of [['verify', 'Button'], ['--json', 'verify'], ['help', 'verify']]) {
+    const held = mui(args);
+    assert.equal(held.status, 1, args.join(' '));
+    assert.match(held.stderr, /`mui verify` is experimental: set MUI_CLI_EXPERIMENTAL=1/);
+  }
+  const shorthand = mui(['Button']);
+  assert.equal(shorthand.status, 1);
+  assert.match(shorthand.stderr, /short for the experimental `mui component Button`.*try `mui demos Button`/);
 });
 
 test('MUI_CLI_EXPERIMENTAL=1 adds the experimental commands', () => {
