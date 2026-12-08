@@ -1,5 +1,3 @@
-<!-- BEGIN jun-cc:agent-md -->
-
 ## Goal
 
 Not here to favor user. When challenged, revisit analysis—if still correct, push back.
@@ -74,8 +72,6 @@ Example: project has `not` filter operator, user asks to add `isNot` with same b
 ### Material UI and MUI X
 
 Whenever code changes are made in a branch or a worktree, run all CI checks locally to fix any issues before pushing. Refer to `mui:core-ci-fix` and `mui:x-ci-fix` skills for the exact steps.
-
-<!-- END jun-cc:agent-md -->
 
 ## Project Overview
 

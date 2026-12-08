@@ -47,5 +47,5 @@ test('prop-computed components are marked partial', () => {
 });
 
 test('shipped data holds no local paths', () => {
-  assert.doesNotMatch(JSON.stringify(data), /\/Users\/|node_modules|Personal-Repos/);
+  assert.doesNotMatch(JSON.stringify(data), /\/Users\/|\/home\/|node_modules/);
 });
