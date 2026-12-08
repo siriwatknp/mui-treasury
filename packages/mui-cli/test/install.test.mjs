@@ -37,8 +37,10 @@ test('install refuses without --skill and for unknown agents', () => {
   }
 });
 
-test('every command the skill mentions exists in this CLI', () => {
-  const help = run(HERE, '--help');
+test('every command the skill mentions is public in this CLI', () => {
+  const env = { ...process.env };
+  delete env.MUI_CLI_EXPERIMENTAL;
+  const help = execFileSync(process.execPath, [BIN, '--help'], { cwd: HERE, encoding: 'utf8', env });
   const registered = new Set([...help.matchAll(/^\s{2}(\w[\w-]*)/gm)].map((m) => m[1]));
   const texts = [path.join(SKILL_DIR, 'SKILL.md'), ...fs.readdirSync(path.join(SKILL_DIR, 'references')).map((f) => path.join(SKILL_DIR, 'references', f))];
   const mentioned = new Set(texts.flatMap((f) => [...fs.readFileSync(f, 'utf8').matchAll(/\bmui ([a-z][\w-]*)/g)].map((m) => m[1])));

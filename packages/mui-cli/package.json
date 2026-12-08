@@ -1,7 +1,7 @@
 {
   "name": "@siriwatknp/mui-cli",
   "version": "9.0.0-alpha.0",
-  "description": "Agent-facing CLI for theming Material UI components",
+  "description": "Agent-facing CLI for Material UI and MUI X: docs demos as runnable code, and components rendered with their measurements drawn on them",
   "author": "Siriwat Kunaporn <siriwatkunaporn@gmail.com>",
   "license": "MIT",
   "repository": {
@@ -24,9 +24,9 @@
     "!harness/_demos-*"
   ],
   "scripts": {
-    "test": "node --test test/*.test.mjs",
-    "test:browser": "node --test --test-concurrency=1 test/browser/*.test.mjs",
-    "test:builds": "node --test --test-concurrency=1 test/builds/*.test.mjs",
+    "test": "node --env-file=test/experimental.env --test test/*.test.mjs",
+    "test:browser": "node --env-file=test/experimental.env --test --test-concurrency=1 test/browser/*.test.mjs",
+    "test:builds": "node --env-file=test/experimental.env --test --test-concurrency=1 test/builds/*.test.mjs",
     "vendor": "node scripts/vendor.mjs",
     "check-pins": "node scripts/check-pins.mjs",
     "prepublishOnly": "pnpm test && pnpm check-pins",

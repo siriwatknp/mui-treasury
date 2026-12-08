@@ -2,6 +2,7 @@
  * @file MUI X views shared by `mui component <X>` and `mui demos <X>`: the feature
  * map, the demo table and one demo's source. Plan (community/pro/premium) is display-only.
  */
+import { xProductName } from './aliases.mjs';
 import { xProduct } from './demosX.mjs';
 import { demoIn } from './demos.mjs';
 import { jsonOut } from './json.mjs';
@@ -25,7 +26,7 @@ export async function renderFeatureMap(program, product, label) {
   for (const f of record.features) {
     console.log(`  ${f.feature.padEnd(featW)}  ${f.plan.padEnd(planW)}  ${String(f.demos).padStart(5)}`);
   }
-  console.log(`\n${total} docs demos — \`mui demos ${product} <feature>\`, or \`mui demos ${product}\` for all`);
+  console.log(`\n${total} docs demos — \`mui demos ${xProductName(product)} <feature>\`, or \`mui demos ${xProductName(product)}\` for all`);
 }
 
 /** The demo table: one feature (SECTION column) or, with `feature` null, the whole product (FEATURE column). */
@@ -51,7 +52,7 @@ export function renderDemoList(program, { product, label, url, demos, feature })
   for (const d of demos) {
     console.log(`  ${d.name.padEnd(nameW)}  ${d.plan.padEnd(planW)}  ${d[col].padEnd(colW)}  ${trim(d.description ?? '', descW)}`);
   }
-  console.log(`\n→ mui demos ${product} ${productWide ? '<feature>' : feature} <Demo> [--js]  (prints the runnable source)`);
+  console.log(`\n→ mui demos ${xProductName(product)} <Demo> [--js]  (prints the runnable source)`);
 }
 
 /** Print one demo's source; `feature` is omitted for a product-wide pool (each demo carries its own). */

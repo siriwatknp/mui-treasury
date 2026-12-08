@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { resolveToken, xProductLabel } from '../lib/aliases.mjs';
+import { PASCAL_HINT, resolveName, xProductLabel, xProductName } from '../lib/aliases.mjs';
 import { jsonOut } from '../lib/json.mjs';
 import { parsePropsKey } from '../lib/match.mjs';
 
@@ -54,8 +54,11 @@ export async function drawSlot(runCapture, helpers, { component, slot = 'root', 
 
 export async function run(program, name, options) {
   const bareName = name.replace(/^Unstable_/, '');
-  const target = resolveToken(bareName);
-  if (target?.kind === 'x' && !target.component) {
+  const target = resolveName(bareName);
+  if (!target) {
+    throw new Error(`${name}: ${PASCAL_HINT}`);
+  }
+  if (target.kind === 'x' && !target.component) {
     const { X_STYLED, xStyledProducts } = await import('../lib/xStyled.mjs');
     if (xStyledProducts().includes(target.product)) {
       const { keys, exports } = X_STYLED[target.product];
@@ -65,9 +68,9 @@ export async function run(program, name, options) {
       throw new Error(`${target.label} has no styles of its own — annotate one of the parts it renders: ${parts.join(', ')}`);
     }
     const covered = ['Material UI', ...xStyledProducts().map((p) => `MUI X ${xProductLabel[p]}`)].join(', ');
-    throw new Error(`${target.label} is MUI X — style rows cover ${covered} for now; \`mui demos ${target.product}\` lists its demos`);
+    throw new Error(`${target.label} is MUI X — style rows cover ${covered} for now; \`mui demos ${xProductName(target.product)}\` lists its demos`);
   }
-  const component = target?.component ?? `Mui${bareName}`;
+  const component = target.component;
   const asked = options.aspects?.split(',').map((a) => a.trim());
   const unknown = (asked ?? []).filter((a) => !ASPECTS.includes(a));
   if (unknown.length) {
@@ -86,15 +89,14 @@ export async function run(program, name, options) {
   }
   const { shippedComponents } = await import('../lib/seams.mjs');
   if (!demo && !shippedComponents().has(component)) {
-    throw new Error(`unknown component: ${name} — this CLI has no recipe for it (\`mui component\` lists the ones it has); for a component newer than this CLI's data, such as one a PR adds, pass --demo <file|link> with a demo that renders it`);
+    throw new Error(`unknown component: ${name} — this CLI has no recipe for it; for a component newer than this CLI's data, such as one a PR adds, pass --demo <file|link> with a demo that renders it`);
   }
   const { selectBuild } = await import('../lib/styleRecord.mjs');
   const build = await selectBuild({ flag: options.build, demoLink: demo?.impliedBuild });
   if (demo?.impliedBuild && options.build === undefined && build.kind !== 'pr') {
     note('🔗', `the --demo link is pinned to a material-ui commit, but "mui-cli".build in package.json picks the ${build.kind} build: pass --build ${demo.impliedBuild} to render that commit's PR build`);
   }
-  const { renderFor, slotsOf, propsKeyOf } = await import('../lib/renders.mjs');
-  const known = (await slotsOf(component)).length > 0;
+  const { renderFor, propsKeyOf } = await import('../lib/renders.mjs');
   const slot = options.slot ?? 'root';
   const { loadGraph, loadSeams } = await import('../lib/seams.mjs');
   const { graph } = loadGraph();
@@ -121,8 +123,7 @@ export async function run(program, name, options) {
     const label = component.replace(/^Mui/, '');
     const why = { missing: 'is not in this render', hidden: 'is in this render but hidden (visibility: hidden — shown on hover or in a state)', empty: 'is in this render but has no size (0×0)' }[out.absent];
     const fix = demo ? `check that ${demo.label} renders it (a closed popup is opened by clicking its trigger)` : 'pass --props that show it';
-    const where = known ? `; \`mui component ${label} --slot ${slot}\` lists the selectors it is styled under` : '';
-    throw new Error(`${label} ${slot} ${why} — ${fix}${where}`);
+    throw new Error(`${label} ${slot} ${why} — ${fix}`);
   }
   const collided = out.collisions.labelOverLabel.length + out.collisions.labelOverComponent.length;
   if (options.strict && collided) {

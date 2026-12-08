@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { demosFor, demoIn } from '../lib/demos.mjs';
-import { xDemosFor } from '../lib/demosX.mjs';
-import { composeDemos } from '../lib/composeDemos.mjs';
-import { jsonOut } from '../lib/json.mjs';
+import { demosFor, demoIn } from './demos.mjs';
+import { xDemosFor } from './demosX.mjs';
+import { xProductName } from './aliases.mjs';
+import { composeDemos } from './composeDemos.mjs';
+import { jsonOut } from './json.mjs';
 
 /** A core `MuiButton` page, or an X `<product>/<feature>` page (the feature may itself hold a '/'). */
 async function pageForPick(component) {
@@ -14,33 +15,20 @@ async function pageForPick(component) {
   return demosFor(component);
 }
 
-export async function run(program, picks, options) {
-  const pairs = [];
-  for (const pick of picks) {
-    const colon = pick.indexOf(':');
-    if (colon === -1) {
-      console.error(`compose expects Component:Demo, got: ${pick}`);
-      process.exitCode = 1;
-      return;
-    }
-    const raw = pick.slice(0, colon);
-    // X slug (data-grid/filtering) stays verbatim; a bare core name gets Mui-prefixed
-    const component = raw.includes('/') || raw.startsWith('Mui') ? raw : `Mui${raw}`;
-    for (const demo of pick.slice(colon + 1).split(',').filter(Boolean)) {
-      pairs.push({ component, demo });
-    }
-  }
-  if (!pairs.length) {
-    console.error('compose needs at least one Component:Demo pick');
-    process.exitCode = 1;
-    return;
-  }
+/** How the user names a pick's page: Button, or DataGrid/filtering. */
+function pickName(component) {
+  const slash = component.indexOf('/');
+  return slash === -1 ? component.replace(/^Mui/, '') : `${xProductName(component.slice(0, slash))}${component.slice(slash)}`;
+}
+
+/** Compose `pairs` ({ component: 'MuiButton' | '<product>/<feature>', demo }) into one runnable file. */
+export async function composePicks(program, pairs, options) {
   const demos = [];
   const pages = new Map(); // demo name → its page (asset lookups)
   for (const { component, demo } of pairs) {
     const page = await pageForPick(component);
     if (!page) {
-      console.error(`no docs demos synced for ${component} — see \`mui component\` for the list`);
+      console.error(`no docs demos for ${pickName(component)} — check the name (\`mui demos <Name>\` lists the demos and features; MUI X picks are <Product>/<feature>:<Demo>, e.g. DataGrid/filtering:QuickFilteringGrid)`);
       process.exitCode = 1;
       return;
     }
@@ -57,7 +45,7 @@ export async function run(program, picks, options) {
   let themeImport = null;
   let themeIsCreated = false;
   if (options.theme && options.theme.trim().startsWith('{')) {
-    console.error('compose --theme needs a FILE (the composed file imports it) — write the options to e.g. ./theme.mjs first');
+    console.error('--theme needs a FILE (the composed file imports it) — write the options to e.g. ./theme.mjs first');
     process.exitCode = 1;
     return;
   }
@@ -71,7 +59,7 @@ export async function run(program, picks, options) {
     // load once to classify: options get wrapped in createTheme(), a
     // createTheme() RESULT is passed to ThemeProvider as-is
     try {
-      const { loadThemeModule, isCreatedTheme } = await import('../lib/themeModule.mjs');
+      const { loadThemeModule, isCreatedTheme } = await import('./themeModule.mjs');
       themeIsCreated = isCreatedTheme(await loadThemeModule(themeAbs));
     } catch (err) {
       console.error(`--theme failed to load: ${err.message}`);
@@ -161,7 +149,7 @@ export async function run(program, picks, options) {
     return;
   }
   if (options.copy) {
-    const { copyToClipboard } = await import('../lib/clipboard.mjs');
+    const { copyToClipboard } = await import('./clipboard.mjs');
     try {
       await copyToClipboard(source);
     } catch (err) {
@@ -169,7 +157,7 @@ export async function run(program, picks, options) {
       process.exitCode = 1;
       return;
     }
-    console.log(`copied ${pairs.length} composed demos (${source.split('\n').length} lines) to clipboard`);
+    console.log(`copied ${pairs.length} composed demo${pairs.length === 1 ? '' : 's'} (${source.split('\n').length} lines) to clipboard`);
     notes.forEach((n) => console.log(n));
     assetNote(false).forEach((n) => console.log(n));
     return;
@@ -178,7 +166,7 @@ export async function run(program, picks, options) {
     const out = path.resolve(options.out);
     fs.writeFileSync(out, source);
     writeAssets(out);
-    console.log(`composed ${pairs.length} demos → ${out} (${source.split('\n').length} lines)`);
+    console.log(`composed ${pairs.length} demo${pairs.length === 1 ? '' : 's'} → ${out} (${source.split('\n').length} lines)`);
     notes.forEach((n) => console.log(n));
     assetNote(true).forEach((n) => console.log(n));
     return;

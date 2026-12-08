@@ -1,40 +1,46 @@
-# Docs demos and compose
+# Docs demos
 
-Real runnable usage synced from the Material UI and MUI X docs — use these instead of writing demo code from scratch.
+Real runnable usage synced from the Material UI and MUI X docs. Use these instead of writing demo code from scratch.
 
-## Single demos
+## One component
 
 ```bash
 mui demos Button                          # DEMO / SECTION / DESCRIPTION table
 mui demos Switch ControlledSwitches       # prints the .tsx source
 mui demos Switch ControlledSwitches --js  # the docs' own JavaScript version
-mui demos tag                             # aliases resolve: tag → Chip, input → TextField
 ```
 
-## MUI X (data-grid, charts, date-pickers, tree-view)
+Names are PascalCase, the way they're exported: `Chip`, `TextField`.
+
+## MUI X (DataGrid, Charts, DatePickers, TreeView)
 
 ```bash
-mui component BarChart                    # feature map: FEATURE / PLAN / DEMOS (LineChart, charts… resolve too); DataGrid, DateCalendar, TreeItem, ChartsLegend print style rows instead
-mui demos data-grid                       # every demo of the product, with its FEATURE
-mui demos data-grid filtering             # one feature's demos (SECTION column)
-mui demos data-grid filtering QuickFilteringGrid [--js]
-mui compose data-grid/filtering:QuickFilteringGrid charts/lines:LineDataset -o demos.tsx
+mui demos DataGrid                        # every demo of the product, with its FEATURE
+mui demos DataGrid filtering              # one feature's demos (SECTION column)
+mui demos DataGrid QuickFilteringGrid [--js]
 ```
 
-PLAN (community / pro / premium) comes from the packages each demo imports — a `pro`/`premium` demo needs a commercial license; say so before handing it over. Feature names can hold a `/` (`rich-tree-view/editing`). Style commands cover Material UI, plus every MUI X product for `component` rows and `annotate`.
+A component name resolves to its product too (`BarChart` → Charts, `DatePicker` → DatePickers, `RichTreeView` → TreeView). A few demo names appear on more than one feature page; for those the CLI asks for the feature: `mui demos TreeView rich-tree-view/ordering FileExplorer`.
 
-Demo names are the DEMO column **verbatim — case-sensitive PascalCase**. A miss prints the valid candidates; use one of those, don't guess variants. `--copy` writes the user's SYSTEM clipboard (only useful when the user asked for that).
+PLAN (community / pro / premium) comes from the packages each demo imports. A `pro` or `premium` demo needs a commercial license; say so before handing it over. Feature names are the docs URL segments and can hold a `/` (`rich-tree-view/editing`).
 
-## `compose` — several demos → ONE runnable file
+Demo names are the DEMO column **verbatim: case-sensitive PascalCase**. A miss prints the valid candidates; use one of those, don't guess variants. `--copy` writes the user's system clipboard (only useful when the user asked for that).
+
+## Several demos → ONE runnable file
 
 ```bash
-mui compose Switch:BasicSwitches Checkbox:Checkboxes Tabs:BasicTabs \
-  --theme ./src/theme.ts -o composed-demos.tsx
+mui demos Button BasicButtons,OutlinedButtons                  # one component: a comma list
+mui demos DataGrid QuickFilteringGrid,ServerFilterGrid
+mui demos Switch:BasicSwitches Checkbox:Checkboxes Tabs:BasicTabs \
+  --theme ./src/theme.ts -o composed-demos.tsx                 # across components: Component:Demo picks
+mui demos DataGrid:QuickFilteringGrid Charts:LineDataset -o demos.tsx
 ```
 
-- Imports dedupe; name collisions auto-suffix (`label` → `label2`) with every usage rewritten (found by a syntax-tree pass when the data was built — strings and property keys are left alone) — trust the rename notes it prints.
+When composing, every argument is a `Name:Demo` pick (`DataGrid/<feature>:<Demo>` only for a name on several pages), or the demo slot holds a comma list. `--theme` or `-o` with one demo composes that demo too.
+
+- Imports dedupe. Name collisions get a suffix (`label` → `label2`) with every usage rewritten; strings and property keys are left alone. Trust the rename notes it prints.
 - `--js` composes the docs' own JavaScript versions.
 - `--theme` wraps everything in `<ThemeProvider>`, imported relative to `-o`.
-- A `needs:` note lists packages beyond `react` + `@mui/material` that the composition imports (e.g. `@mui/icons-material`, `@mui/x-data-grid`). NO note = the file runs on `@mui/material` alone. Install the listed packages where the file will run — compose reports, it does not install.
-- Demos that import docs **data files** (`./top100Films`, MUI X's shared `../dataset/weather`) pull them in automatically, flattened next to the output with the imports rewritten to `./<name>`: with `-o` the files are written next to the output (`emitted: top100Films.ts (data file of ComboBox)`, transitive imports included); without `-o` a `data file needed:` note tells you to rerun with `-o` or take the sources from `--json` (`data.assets`). An `unresolved:` note means the data file was never captured — the output will not run as-is; relay that to the user.
-- Without `-o`, source goes to stdout and notes go to stderr (pipes stay clean).
+- A `needs:` note lists packages beyond `react` + `@mui/material` that the file imports (e.g. `@mui/icons-material`, `@mui/x-data-grid`). No note means the file runs on `@mui/material` alone. Install the listed packages where the file will run; the CLI reports them, it doesn't install them.
+- Demos that import docs **data files** (`./top100Films`, MUI X's shared `../dataset/weather`) pull them in, flattened next to the output with the imports rewritten to `./<name>`. With `-o` the files are written next to the output (`emitted: top100Films.ts (data file of ComboBox)`). Without `-o`, a `data file needed:` note says to rerun with `-o` or take the sources from `--json` (`data.assets`). An `unresolved:` note means the data file was never captured, so the output won't run as is; tell the user.
+- Without `-o`, the source goes to stdout and the notes to stderr, so pipes stay clean.

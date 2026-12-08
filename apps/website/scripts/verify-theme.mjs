@@ -90,6 +90,7 @@ for (const call of calls) {
   const { status } = spawnSync(process.execPath, args, {
     cwd: WEBSITE,
     stdio: 'inherit',
+    env: { ...process.env, MUI_CLI_EXPERIMENTAL: '1' },
   });
   if (status !== 0) {
     failed += 1;
