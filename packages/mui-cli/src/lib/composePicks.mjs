@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { demosFor, demoIn } from '../lib/demos.mjs';
-import { xDemosFor } from '../lib/demosX.mjs';
-import { composeDemos } from '../lib/composeDemos.mjs';
-import { jsonOut } from '../lib/json.mjs';
+import { demosFor, demoIn } from './demos.mjs';
+import { xDemosFor } from './demosX.mjs';
+import { composeDemos } from './composeDemos.mjs';
+import { jsonOut } from './json.mjs';
 
 /** A core `MuiButton` page, or an X `<product>/<feature>` page (the feature may itself hold a '/'). */
 async function pageForPick(component) {
@@ -14,27 +14,8 @@ async function pageForPick(component) {
   return demosFor(component);
 }
 
-export async function run(program, picks, options) {
-  const pairs = [];
-  for (const pick of picks) {
-    const colon = pick.indexOf(':');
-    if (colon === -1) {
-      console.error(`compose expects Component:Demo, got: ${pick}`);
-      process.exitCode = 1;
-      return;
-    }
-    const raw = pick.slice(0, colon);
-    // X slug (data-grid/filtering) stays verbatim; a bare core name gets Mui-prefixed
-    const component = raw.includes('/') || raw.startsWith('Mui') ? raw : `Mui${raw}`;
-    for (const demo of pick.slice(colon + 1).split(',').filter(Boolean)) {
-      pairs.push({ component, demo });
-    }
-  }
-  if (!pairs.length) {
-    console.error('compose needs at least one Component:Demo pick');
-    process.exitCode = 1;
-    return;
-  }
+/** Compose `pairs` ({ component: 'MuiButton' | '<product>/<feature>', demo }) into one runnable file. */
+export async function composePicks(program, pairs, options) {
   const demos = [];
   const pages = new Map(); // demo name → its page (asset lookups)
   for (const { component, demo } of pairs) {
@@ -57,7 +38,7 @@ export async function run(program, picks, options) {
   let themeImport = null;
   let themeIsCreated = false;
   if (options.theme && options.theme.trim().startsWith('{')) {
-    console.error('compose --theme needs a FILE (the composed file imports it) — write the options to e.g. ./theme.mjs first');
+    console.error('--theme needs a FILE (the composed file imports it) — write the options to e.g. ./theme.mjs first');
     process.exitCode = 1;
     return;
   }
@@ -71,7 +52,7 @@ export async function run(program, picks, options) {
     // load once to classify: options get wrapped in createTheme(), a
     // createTheme() RESULT is passed to ThemeProvider as-is
     try {
-      const { loadThemeModule, isCreatedTheme } = await import('../lib/themeModule.mjs');
+      const { loadThemeModule, isCreatedTheme } = await import('./themeModule.mjs');
       themeIsCreated = isCreatedTheme(await loadThemeModule(themeAbs));
     } catch (err) {
       console.error(`--theme failed to load: ${err.message}`);
@@ -161,7 +142,7 @@ export async function run(program, picks, options) {
     return;
   }
   if (options.copy) {
-    const { copyToClipboard } = await import('../lib/clipboard.mjs');
+    const { copyToClipboard } = await import('./clipboard.mjs');
     try {
       await copyToClipboard(source);
     } catch (err) {
