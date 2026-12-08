@@ -17,7 +17,7 @@ function loadedModules(args) {
   return fs.readFileSync(out, 'utf8').split('\n').filter(Boolean);
 }
 
-for (const args of [['--version'], ['doctor'], ['demos', 'Button'], ['demos', 'Button', 'BasicButtons'], ['demos', 'Button', 'BasicButtons', '--js'], ['demos', 'Checkbox:Checkboxes', 'Switch:BasicSwitches'], ['demos', 'Tabs:BasicTabs', '--js'], ['component', 'Button'], ['component'], ['search', 'button', 'padding'], ['tag'], ['server'], ['wizard'], ['--json', 'wizard'], ['component', 'DataGrid'], ['demos', 'data-grid', 'filtering'], ['demos', 'data-grid', 'filtering', 'QuickFilteringGrid', '--js'], ['demos', 'tree-view/rich-tree-view/editing:LabelEditingAllItems']]) {
+for (const args of [['--version'], ['doctor'], ['demos', 'Button'], ['demos', 'Button', 'BasicButtons'], ['demos', 'Button', 'BasicButtons', '--js'], ['demos', 'Checkbox:Checkboxes', 'Switch:BasicSwitches'], ['demos', 'Tabs:BasicTabs', '--js'], ['component', 'Button'], ['component'], ['search', 'button', 'padding'], ['tag'], ['server'], ['wizard'], ['--json', 'wizard'], ['component', 'DataGrid'], ['demos', 'DataGrid', 'filtering'], ['demos', 'DataGrid', 'QuickFilteringGrid', '--js'], ['demos', 'TreeView/rich-tree-view/editing:LabelEditingAllItems']]) {
   test(`\`mui ${args.join(' ')}\` loads no heavy module`, () => {
     const heavy = loadedModules(args).filter((url) => HEAVY.test(url)).map((url) => url.match(HEAVY)[1]);
     assert.deepEqual([...new Set(heavy)], []);

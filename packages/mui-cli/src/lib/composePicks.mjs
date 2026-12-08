@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { demosFor, demoIn } from './demos.mjs';
 import { xDemosFor } from './demosX.mjs';
+import { xProductName } from './aliases.mjs';
 import { composeDemos } from './composeDemos.mjs';
 import { jsonOut } from './json.mjs';
 
@@ -14,6 +15,12 @@ async function pageForPick(component) {
   return demosFor(component);
 }
 
+/** How the user names a pick's page: Button, or DataGrid/filtering. */
+function pickName(component) {
+  const slash = component.indexOf('/');
+  return slash === -1 ? component.replace(/^Mui/, '') : `${xProductName(component.slice(0, slash))}${component.slice(slash)}`;
+}
+
 /** Compose `pairs` ({ component: 'MuiButton' | '<product>/<feature>', demo }) into one runnable file. */
 export async function composePicks(program, pairs, options) {
   const demos = [];
@@ -21,7 +28,7 @@ export async function composePicks(program, pairs, options) {
   for (const { component, demo } of pairs) {
     const page = await pageForPick(component);
     if (!page) {
-      console.error(`no docs demos synced for ${component} — check the name (\`mui demos <Component>\` lists a component's demos; MUI X picks are <product>/<feature>:<Demo>)`);
+      console.error(`no docs demos for ${pickName(component)} — check the name (\`mui demos <Name>\` lists the demos and features; MUI X picks are <Product>/<feature>:<Demo>, e.g. DataGrid/filtering:QuickFilteringGrid)`);
       process.exitCode = 1;
       return;
     }

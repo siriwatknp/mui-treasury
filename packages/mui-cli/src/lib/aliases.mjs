@@ -111,3 +111,25 @@ export function resolveToken(token) {
 export function isResolvable(token) {
   return resolveToken(token) !== null;
 }
+
+const X_PRODUCT_NAMES = { DataGrid: 'data-grid', Charts: 'charts', DatePickers: 'date-pickers', TreeView: 'tree-view' };
+
+export const xProductName = (product) => Object.keys(X_PRODUCT_NAMES).find((name) => X_PRODUCT_NAMES[name] === product);
+
+export const PASCAL_HINT =
+  'use the PascalCase name: a Material UI component (Button, Chip, TextField) or an MUI X product or component (DataGrid, Charts, DatePickers, TreeView, BarChart, DatePicker, RichTreeView)';
+
+/** A PascalCase name → target, or null. The public commands take only these: no aliases, no product slugs. */
+export function resolveName(name) {
+  if (!/^[A-Z][A-Za-z0-9]*$/.test(name)) {
+    return null;
+  }
+  if (X_COMPONENTS[name]) {
+    return xTarget(X_COMPONENTS[name], name);
+  }
+  if (X_PRODUCT_NAMES[name]) {
+    return xTarget(X_PRODUCT_NAMES[name], name);
+  }
+  const component = name.startsWith('Mui') ? name : `Mui${name}`;
+  return { kind: 'core', component, label: component.replace(/^Mui/, '') };
+}

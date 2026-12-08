@@ -75,9 +75,11 @@ test('demos refuses what it cannot compose instead of printing an empty file or 
   const failure = (...args) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8' });
   for (const [args, message] of [
     [['demos', 'Button:'], /name the demos to compose/],
-    [['demos', 'charts:LineDataset'], /pick its demos as charts\/<feature>:<Demo>/],
+    [['demos', 'charts:LineDataset'], /charts: use the PascalCase name/],
     [['demos', 'Button', '-o', path.join(os.tmpdir(), 'never.tsx')], /--theme and -o compose demos: name them/],
-    [['demos', 'data-grid', 'filtering', 'QuickFilteringGrid', 'extra'], /takes one demo argument/],
+    [['demos', 'DataGrid', 'filtering', 'QuickFilteringGrid', 'extra'], /takes one demo argument/],
+    [['demos', 'data-grid'], /use the PascalCase name/],
+    [['demos', 'TreeView', 'FileExplorer'], /on several TreeView pages — name one: `mui demos TreeView rich-tree-view\/\S+ FileExplorer`/],
   ]) {
     const r = failure(...args);
     assert.equal(r.status, 1, args.join(' '));
@@ -85,13 +87,13 @@ test('demos refuses what it cannot compose instead of printing an empty file or 
   }
 });
 
-test('MUI X picks resolve the product the same way the positional form does', () => {
-  assert.equal(run('demos', 'DataGrid/filtering:QuickFilteringGrid'), run('demos', 'data-grid/filtering:QuickFilteringGrid'));
+test('an MUI X pick needs its feature only when the demo name is on several pages', () => {
+  assert.equal(run('demos', 'DataGrid:QuickFilteringGrid'), run('demos', 'DataGrid/filtering:QuickFilteringGrid'));
 });
 
 test('a comma list in the demo slot composes that component\'s demos, the same as picks', () => {
   assert.equal(run('demos', 'Checkbox', 'Checkboxes,CheckboxLabels'), run('demos', 'Checkbox:Checkboxes,CheckboxLabels'));
-  assert.equal(run('demos', 'data-grid', 'filtering', 'QuickFilteringGrid,ServerFilterGrid'), run('demos', 'data-grid/filtering:QuickFilteringGrid,ServerFilterGrid'));
+  assert.equal(run('demos', 'DataGrid', 'QuickFilteringGrid,ServerFilterGrid'), run('demos', 'DataGrid/filtering:QuickFilteringGrid,ServerFilterGrid'));
 });
 
 test('--js strips types from the composed file, JSX kept', () => {

@@ -83,35 +83,35 @@ test('mui component DataGrid prints its style rows, nested slots included', () =
 });
 
 test('mui demos <X> [feature] [demo]', () => {
-  const feat = run('demos', 'data-grid', 'filtering');
+  const feat = run('demos', 'DataGrid', 'filtering');
   assert.ok(feat.includes('QuickFilteringGrid') && feat.includes('SECTION'));
-  const tsx = run('demos', 'data-grid', 'filtering', 'QuickFilteringGrid');
+  const tsx = run('demos', 'DataGrid', 'filtering', 'QuickFilteringGrid');
   assert.ok(tsx.includes("from '@mui/x-data-grid'") && tsx.includes('export default function QuickFilteringGrid'));
-  const js = run('demos', 'tree-view', 'rich-tree-view/editing', 'Validation', '--js');
+  const js = run('demos', 'TreeView', 'rich-tree-view/editing', 'Validation', '--js');
   assert.ok(!/:\s*React\./.test(js) && js.includes('export default function Validation'));
   assert.ok(run('demos', 'Button', 'BasicButtons').includes('export default function BasicButtons'));
-  fails(['demos', 'data-grid', 'nofeature'], /no feature 'nofeature' in DataGrid/);
-  fails(['demos', 'data-grid', 'filtering', 'Nope'], /no demo 'Nope'/);
-  fails(['demos', 'Button', 'BasicButtons', 'Extra'], /Button is a component/);
+  fails(['demos', 'DataGrid', 'nofeature'], /no demo or feature 'nofeature' in DataGrid/);
+  fails(['demos', 'DataGrid', 'filtering', 'Nope'], /no demo 'Nope'/);
+  fails(['demos', 'Button', 'BasicButtons', 'Extra'], /Button has one docs page/);
 });
 
 test('--json envelopes: x-features, x-demos, x-demo', () => {
   assert.equal(JSON.parse(run('--json', 'component', 'BarChart')).type, 'x-features');
   assert.equal(JSON.parse(run('--json', 'component', 'DataGrid')).type, 'component');
-  const feat = JSON.parse(run('--json', 'demos', 'data-grid', 'filtering'));
+  const feat = JSON.parse(run('--json', 'demos', 'DataGrid', 'filtering'));
   assert.equal(feat.type, 'x-demos');
   assert.ok(feat.data.demos.every((d) => d.plan && !('source' in d) && !('analysis' in d)));
-  assert.ok(JSON.parse(run('--json', 'demos', 'data-grid')).data.demos.every((d) => d.feature));
-  const demo = JSON.parse(run('--json', 'demos', 'data-grid', 'filtering', 'QuickFilteringGrid'));
+  assert.ok(JSON.parse(run('--json', 'demos', 'DataGrid')).data.demos.every((d) => d.feature));
+  const demo = JSON.parse(run('--json', 'demos', 'DataGrid', 'filtering', 'QuickFilteringGrid'));
   assert.equal(demo.type, 'x-demo');
   assert.equal(demo.data.plan, 'community');
 });
 
 test('compose: X picks dedupe imports, list packages, flatten sibling-folder data files', () => {
-  const out = run('demos', 'data-grid/filtering:QuickFilteringGrid,ServerFilterGrid');
+  const out = run('demos', 'DataGrid:QuickFilteringGrid,ServerFilterGrid');
   assert.ok(out.includes('function QuickFilteringGrid') && out.includes('function ServerFilterGrid'));
   assert.equal((out.match(/^import .* from '@mui\/x-data-grid';$/gm) ?? []).length, 1);
-  const res = JSON.parse(run('--json', 'demos', 'tree-view/rich-tree-view/editing:LabelEditingAllItems')).data;
+  const res = JSON.parse(run('--json', 'demos', 'TreeView/rich-tree-view/editing:LabelEditingAllItems')).data;
   assert.deepEqual(res.needs, ['@mui/x-tree-view']);
   assert.deepEqual(res.assets.map((a) => a.file), ['products.ts']);
   assert.match(res.source, /from '\.\/products';/);

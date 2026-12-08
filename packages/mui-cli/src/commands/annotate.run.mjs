@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { resolveToken, xProductLabel } from '../lib/aliases.mjs';
+import { PASCAL_HINT, resolveName, xProductLabel, xProductName } from '../lib/aliases.mjs';
 import { jsonOut } from '../lib/json.mjs';
 import { parsePropsKey } from '../lib/match.mjs';
 
@@ -54,8 +54,11 @@ export async function drawSlot(runCapture, helpers, { component, slot = 'root', 
 
 export async function run(program, name, options) {
   const bareName = name.replace(/^Unstable_/, '');
-  const target = resolveToken(bareName);
-  if (target?.kind === 'x' && !target.component) {
+  const target = resolveName(bareName);
+  if (!target) {
+    throw new Error(`${name}: ${PASCAL_HINT}`);
+  }
+  if (target.kind === 'x' && !target.component) {
     const { X_STYLED, xStyledProducts } = await import('../lib/xStyled.mjs');
     if (xStyledProducts().includes(target.product)) {
       const { keys, exports } = X_STYLED[target.product];
@@ -65,9 +68,9 @@ export async function run(program, name, options) {
       throw new Error(`${target.label} has no styles of its own — annotate one of the parts it renders: ${parts.join(', ')}`);
     }
     const covered = ['Material UI', ...xStyledProducts().map((p) => `MUI X ${xProductLabel[p]}`)].join(', ');
-    throw new Error(`${target.label} is MUI X — style rows cover ${covered} for now; \`mui demos ${target.product}\` lists its demos`);
+    throw new Error(`${target.label} is MUI X — style rows cover ${covered} for now; \`mui demos ${xProductName(target.product)}\` lists its demos`);
   }
-  const component = target?.component ?? `Mui${bareName}`;
+  const component = target.component;
   const asked = options.aspects?.split(',').map((a) => a.trim());
   const unknown = (asked ?? []).filter((a) => !ASPECTS.includes(a));
   if (unknown.length) {

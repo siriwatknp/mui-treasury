@@ -2,7 +2,7 @@ export function registerDemos(program) {
   program
     .command('demos <name> [rest...]')
     .description(
-      'Docs demos for a component or MUI X product: the list, one demo\'s source, or several composed into ONE runnable file (e.g. `demos Button BasicButtons --js`, `demos Button BasicButtons,OutlinedButtons`, `demos Button:BasicButtons Chip:BasicChips`, `demos data-grid filtering QuickFilteringGrid`)',
+      'Docs demos for a component or MUI X product: the list, one demo\'s source, or several composed into ONE runnable file (e.g. `demos Button BasicButtons --js`, `demos Button BasicButtons,OutlinedButtons`, `demos Button:BasicButtons Chip:BasicChips`, `demos DataGrid QuickFilteringGrid`)',
     )
     .option('--js', 'the docs\' own JavaScript version')
     .option('--copy', 'copy the source to the clipboard instead of printing')

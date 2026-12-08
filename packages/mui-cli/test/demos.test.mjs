@@ -57,7 +57,8 @@ test('CLI: lists, prints source, --js transpiles, unknown demo names candidates'
   assert.ok(run('demos', 'Switch', 'ControlledSwitches').includes('React.ChangeEvent'));
   const js = run('demos', 'Switch', 'ControlledSwitches', '--js');
   assert.ok(!js.includes('React.ChangeEvent') && js.includes('export default function ControlledSwitches'));
-  assert.ok(run('demos', 'tag').includes('react-chip'));
+  assert.ok(run('demos', 'Chip').includes('react-chip'));
+  assert.throws(() => run('demos', 'tag'), (err) => /tag: use the PascalCase name/.test(String(err.stderr)));
   assert.throws(() => run('demos', 'Switch', 'Nope'), (err) => /available: BasicSwitches/.test(String(err.stderr)));
 });
 

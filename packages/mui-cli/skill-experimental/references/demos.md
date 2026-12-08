@@ -8,18 +8,21 @@ Real runnable usage synced from the Material UI and MUI X docs. Use these instea
 mui demos Button                          # DEMO / SECTION / DESCRIPTION table
 mui demos Switch ControlledSwitches       # prints the .tsx source
 mui demos Switch ControlledSwitches --js  # the docs' own JavaScript version
-mui demos tag                             # aliases resolve: tag → Chip, input → TextField
 ```
 
-## MUI X (data-grid, charts, date-pickers, tree-view)
+Names are PascalCase, the way they're exported: `Chip`, `TextField`.
+
+## MUI X (DataGrid, Charts, DatePickers, TreeView)
 
 ```bash
-mui demos data-grid                       # every demo of the product, with its FEATURE
-mui demos data-grid filtering             # one feature's demos (SECTION column)
-mui demos data-grid filtering QuickFilteringGrid [--js]
+mui demos DataGrid                        # every demo of the product, with its FEATURE
+mui demos DataGrid filtering              # one feature's demos (SECTION column)
+mui demos DataGrid QuickFilteringGrid [--js]
 ```
 
-PLAN (community / pro / premium) comes from the packages each demo imports. A `pro` or `premium` demo needs a commercial license; say so before handing it over. Feature names can hold a `/` (`rich-tree-view/editing`).
+A component name resolves to its product too (`BarChart` → Charts, `DatePicker` → DatePickers, `RichTreeView` → TreeView). A few demo names appear on more than one feature page; for those the CLI asks for the feature: `mui demos TreeView rich-tree-view/ordering FileExplorer`.
+
+PLAN (community / pro / premium) comes from the packages each demo imports. A `pro` or `premium` demo needs a commercial license; say so before handing it over. Feature names are the docs URL segments and can hold a `/` (`rich-tree-view/editing`).
 
 Demo names are the DEMO column **verbatim: case-sensitive PascalCase**. A miss prints the valid candidates; use one of those, don't guess variants. `--copy` writes the user's system clipboard (only useful when the user asked for that).
 
@@ -27,13 +30,13 @@ Demo names are the DEMO column **verbatim: case-sensitive PascalCase**. A miss p
 
 ```bash
 mui demos Button BasicButtons,OutlinedButtons                  # one component: a comma list
-mui demos data-grid filtering QuickFilteringGrid,ServerFilterGrid
+mui demos DataGrid QuickFilteringGrid,ServerFilterGrid
 mui demos Switch:BasicSwitches Checkbox:Checkboxes Tabs:BasicTabs \
   --theme ./src/theme.ts -o composed-demos.tsx                 # across components: Component:Demo picks
-mui demos data-grid/filtering:QuickFilteringGrid charts/lines:LineDataset -o demos.tsx
+mui demos DataGrid:QuickFilteringGrid Charts:LineDataset -o demos.tsx
 ```
 
-When composing, every argument is a `Component:Demo` pick (MUI X: `<product>/<feature>:<Demo>`), or the demo slot holds a comma list. `--theme` or `-o` with one demo composes that demo too.
+When composing, every argument is a `Name:Demo` pick (`DataGrid/<feature>:<Demo>` only for a name on several pages), or the demo slot holds a comma list. `--theme` or `-o` with one demo composes that demo too.
 
 - Imports dedupe. Name collisions get a suffix (`label` → `label2`) with every usage rewritten; strings and property keys are left alone. Trust the rename notes it prints.
 - `--js` composes the docs' own JavaScript versions.

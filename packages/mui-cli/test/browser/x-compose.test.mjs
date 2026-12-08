@@ -14,7 +14,7 @@ test('composed MUI X demos, with data files from sibling folders, render', async
   const dir = fs.mkdtempSync(path.join(demosDir(), 'compose-x-'));
   const composed = path.join(dir, 'Composed.tsx');
   try {
-    execFileSync(process.execPath, [BIN, 'demos', 'charts/lines:LineDataset', 'tree-view/rich-tree-view/editing:LabelEditingAllItems', 'date-pickers/date-picker:BasicDatePicker', 'data-grid/overview:DataGridDemo', '-o', composed], { stdio: 'ignore' });
+    execFileSync(process.execPath, [BIN, 'demos', 'Charts/lines:LineDataset', 'TreeView/rich-tree-view/editing:LabelEditingAllItems', 'DatePickers/date-picker:BasicDatePicker', 'DataGrid/overview:DataGridDemo', '-o', composed], { stdio: 'ignore' });
     assert.deepEqual(fs.readdirSync(dir).sort(), ['Composed.tsx', 'products.ts', 'worldElectricityProduction.ts']);
     const out = await withCapture(
       async (run) => {
