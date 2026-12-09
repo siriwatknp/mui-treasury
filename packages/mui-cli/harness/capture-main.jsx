@@ -1087,13 +1087,14 @@ function paints(el) {
 const NEARBY = 72;
 
 const hit = (a, b, pad = 0) => a.left < b.right + pad && b.left < a.right + pad && a.top < b.bottom + pad && b.top < a.bottom + pad;
+const coversViewport = (r) => r.width >= innerWidth && r.height >= innerHeight;
 const unionOf = (rects) => ({ left: Math.min(...rects.map((r) => r.left)), top: Math.min(...rects.map((r) => r.top)), right: Math.max(...rects.map((r) => r.right)), bottom: Math.max(...rects.map((r) => r.bottom)) });
 
 function sceneInk(stage, demo) {
   const chrome = (el) => el.id === 'mount' || el === stage || (stage.contains(el) && !demo.contains(el));
   return Array.from(document.body.querySelectorAll('*')).flatMap((el) => {
     const r = el.getBoundingClientRect();
-    const sized = r.width >= 2 && r.height >= 2 && !(r.width >= innerWidth && r.height >= innerHeight);
+    const sized = r.width >= 2 && r.height >= 2 && !coversViewport(r);
     return sized && !chrome(el) && paints(el) ? [r] : [];
   });
 }
@@ -1484,11 +1485,15 @@ function gateTouch(cfg) {
     const y0 = Math.floor(Math.min(r.top, t.top) - pad);
     const w = Math.ceil(Math.max(r.right, t.right) + pad) - x0;
     const h = Math.ceil(Math.max(r.bottom, t.bottom) + pad) - y0;
+    const aimedAt = (x, y) => {
+      const el = document.elementFromPoint(x, y);
+      return el && !el.contains(instance) && coversViewport(el.getBoundingClientRect()) ? document.elementsFromPoint(x, y).find((under) => !coversViewport(under.getBoundingClientRect())) : el;
+    };
     // 0 nothing, 1 reaches the target, 2 reaches another control
     const hit = new Uint8Array(w * h);
     for (let y = 0; y < h; y += 1) {
       for (let x = 0; x < w; x += 1) {
-        const el = document.elementFromPoint(x0 + x + 0.5, y0 + y + 0.5);
+        const el = aimedAt(x0 + x + 0.5, y0 + y + 0.5);
         // 1 reaches the target; 2 responds otherwise (another control, a label, a part with a pointer/text cursor that focuses the field);
         // 3: covered by something outside the component (an open popup) — not the component's dead zone
         hit[y * w + x] = reaches(target, instance, name, el) ? 1 : el?.closest(INTERACTIVE) || el?.closest('label') || (el && instance.contains(el) && clickableCursor(el)) ? 2 : el && !instance.contains(el) && !el.contains(instance) ? 3 : 0;
