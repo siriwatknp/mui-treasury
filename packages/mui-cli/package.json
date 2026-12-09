@@ -11,7 +11,7 @@
   },
   "type": "module",
   "bin": {
-    "mui": "./bin/mui.mjs"
+    "mui": "bin/mui.mjs"
   },
   "files": [
     "bin",
