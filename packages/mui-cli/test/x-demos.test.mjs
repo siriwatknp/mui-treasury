@@ -110,7 +110,7 @@ test('--json envelopes: x-features, x-demos, x-demo', () => {
 test('compose: X picks dedupe imports, list packages, flatten sibling-folder data files', () => {
   const out = run('demos', 'DataGrid:QuickFilteringGrid,ServerFilterGrid');
   assert.ok(out.includes('function QuickFilteringGrid') && out.includes('function ServerFilterGrid'));
-  assert.equal((out.match(/^import .* from '@mui\/x-data-grid';$/gm) ?? []).length, 1);
+  assert.equal((out.match(/^import (?!type ).* from '@mui\/x-data-grid';$/gm) ?? []).length, 1);
   const res = JSON.parse(run('--json', 'demos', 'TreeView/rich-tree-view/editing:LabelEditingAllItems')).data;
   assert.deepEqual(res.needs, ['@mui/x-tree-view']);
   assert.deepEqual(res.assets.map((a) => a.file), ['products.ts']);

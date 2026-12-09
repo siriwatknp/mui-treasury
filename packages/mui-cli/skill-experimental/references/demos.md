@@ -18,9 +18,9 @@ The first line on stderr names the source:
 
 - inside a material-ui or mui-x clone (any branch, a PR's too): its docs source (`docs/data/material/components`, `docs/data/<product>`), so a component the branch adds has its demos
 - else the markdown docs the project's `@mui/material` ships (9.5.0 and later, PR builds included), so the demos match the installed version
-- else the CLI's copy of the Material UI 9.4.0 docs
+- else the CLI's copy of the Material UI 9.6.0 docs
 
-`--build <spec>` picks another: `--build https://pkg.pr.new/mui/material-ui/@mui/material@<commit>` reads that PR build's docs, `--build cli` the CLI's copy. `--json` carries the source as `from` (kind, version, page path). `--js` works when that source has a JavaScript version of the demo. MUI X packages ship no docs, so outside a mui-x clone MUI X demos come from the CLI's copy (MUI X 9.14.0). Composing (below) always uses the CLI's copy.
+`--build <spec>` picks another: `--build https://pkg.pr.new/mui/material-ui/@mui/material@<commit>` reads that PR build's docs, `--build cli` the CLI's copy. `--json` carries the source as `from` (kind, version, page path). `--js` works when that source has a JavaScript version of the demo. MUI X packages ship no docs, so outside a mui-x clone MUI X demos come from the CLI's copy (MUI X 9.19.0). Composing (below) always uses the CLI's copy.
 
 ## MUI X (DataGrid, Charts, DatePickers, TreeView)
 

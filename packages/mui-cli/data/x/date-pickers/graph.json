@@ -1,9 +1,9 @@
 {
   "$source": {
-    "mui": "9.4.0",
-    "x": "9.14.0",
+    "mui": "9.6.0",
+    "x": "9.19.0",
     "tiers": {
-      "@mui/x-date-pickers-pro": "9.14.0"
+      "@mui/x-date-pickers-pro": "9.19.0"
     }
   },
   "components": [

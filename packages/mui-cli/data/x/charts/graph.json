@@ -1,7 +1,7 @@
 {
   "$source": {
-    "mui": "9.4.0",
-    "x": "9.14.0"
+    "mui": "9.6.0",
+    "x": "9.19.0"
   },
   "components": [
     "MuiAreaPlot",

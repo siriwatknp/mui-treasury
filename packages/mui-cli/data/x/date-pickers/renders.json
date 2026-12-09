@@ -85,7 +85,10 @@
       "standalone": true
     },
     "MuiPickersInputBase": {
-      "standalone": true
+      "standalone": true,
+      "unreachable": {
+        "activeBar": "renders only inside a single-input range field (@mui/x-date-pickers-pro) while its picker is open"
+      }
     },
     "MuiPickersOutlinedInput": {
       "standalone": true

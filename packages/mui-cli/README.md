@@ -11,7 +11,7 @@ Early version (0.x): the commands and their output can still change.
 
 - Node.js 22.13 or later
 - Google Chrome
-- Material UI v9 (and MUI X v9, if you use it). The CLI's recipes and its copy of the docs come from Material UI 9.4.0 and MUI X 9.14.0: `annotate` renders other versions too and warns that parts may differ, and `demos` reads a newer version's own docs.
+- Material UI v9 (and MUI X v9, if you use it). The CLI's recipes and its copy of the docs come from Material UI 9.6.0 and MUI X 9.19.0: `annotate` renders other versions too and warns that parts may differ, and `demos` reads a newer version's own docs.
 
 ## Install
 
@@ -40,7 +40,7 @@ npx mui annotate Button --props size=small
 npx mui annotate Menu2Item --demo https://github.com/mui/material-ui/blob/f350a0f/docs/data/material/components/menu2/demos/basic/BasicMenu2.tsx
 ```
 
-`demos` reads the docs of the build you work with: inside a material-ui or mui-x clone its docs source, else the docs the project's `@mui/material` ships (9.5.0 and later), else the CLI's copy of the 9.4.0 docs; `--build <pkg.pr.new link>` reads a PR build's docs. Inside a material-ui or mui-x clone, `annotate` renders the clone's source, so a source edit shows in the next run. `--build 9.3.0` or `--build <pkg.pr.new link>` renders another release or PR build, and every run prints the build it rendered. `--theme <file>` renders under your theme.
+`demos` reads the docs of the build you work with: inside a material-ui or mui-x clone its docs source, else the docs the project's `@mui/material` ships (9.5.0 and later), else the CLI's copy of the 9.6.0 docs; `--build <pkg.pr.new link>` reads a PR build's docs. Inside a material-ui or mui-x clone, `annotate` renders the clone's source, so a source edit shows in the next run. `--build 9.3.0` or `--build <pkg.pr.new link>` renders another release or PR build, and every run prints the build it rendered. `--theme <file>` renders under your theme.
 
 ## Limits
 

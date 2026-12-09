@@ -1,5 +1,5 @@
 {
-  "source": "@mui/material@9.4.0 docs",
+  "source": "@mui/material@9.6.0 docs",
   "components": {
     "MuiAlert": [
       "alert/ActionAlerts",
@@ -81,9 +81,6 @@
       "cards/BasicCard",
       "cards/ImgMediaCard",
       "cards/MediaCard"
-    ],
-    "MuiCardHeader": [
-      "transfer-list/SelectAllTransferList"
     ],
     "MuiCardMedia": [
       "cards/ActionAreaCard",
@@ -249,10 +246,6 @@
       "lists/CheckboxListSecondary",
       "menus/SimpleListMenu"
     ],
-    "MuiListItemIcon": [
-      "transfer-list/SelectAllTransferList",
-      "transfer-list/TransferList"
-    ],
     "MuiListItemText": [
       "dialogs/ConfirmationDialog",
       "dividers/DividerVariants",
@@ -263,9 +256,7 @@
       "lists/PinnedSubheaderList"
     ],
     "MuiMenuItem": [
-      "menus/MenuListComposition",
-      "transfer-list/SelectAllTransferList",
-      "transfer-list/TransferList"
+      "menus/MenuListComposition"
     ],
     "MuiModal": [
       "modal/KeepMountedModal",
@@ -439,12 +430,12 @@
       "alert/ColorAlerts"
     ],
     "MuiAutocomplete": [
+      "autocomplete/OptionValueMapping",
       "autocomplete/Playground",
       "autocomplete/CountrySelect",
       "autocomplete/FreeSolo",
       "autocomplete/FreeSoloCreateOption",
-      "autocomplete/FreeSoloCreateOptionDialog",
-      "autocomplete/Grouped"
+      "autocomplete/FreeSoloCreateOptionDialog"
     ],
     "MuiAvatar": [
       "avatars/ImageAvatars",
@@ -690,6 +681,7 @@
     ],
     "MuiAutocomplete": [
       "autocomplete/ComboBox",
+      "autocomplete/OptionValueMapping",
       "autocomplete/Playground",
       "autocomplete/CountrySelect",
       "autocomplete/ControllableStates",
@@ -841,6 +833,7 @@
       "selects/DialogSelect",
       "snackbars/AutohideSnackbar",
       "snackbars/ConsecutiveSnackbars",
+      "snackbars/DialogSnackbar",
       "snackbars/DirectionSnackbar",
       "snackbars/FabIntegrationSnackbar",
       "snackbars/LongTextSnackbar",
@@ -945,11 +938,9 @@
       "checkboxes/IndeterminateCheckbox",
       "checkboxes/CheckboxesGroup",
       "checkboxes/FormControlLabelPosition",
-      "lists/CheckboxList",
       "lists/CheckboxListSecondary",
       "lists/InteractiveList",
-      "transfer-list/SelectAllTransferList",
-      "transfer-list/TransferList"
+      "transfer-list/SelectAllTransferList"
     ],
     "MuiChip": [
       "chips/BasicChips",
@@ -2195,6 +2186,7 @@
       "autocomplete/Highlights",
       "autocomplete/InfiniteLoading",
       "autocomplete/LimitTags",
+      "autocomplete/OptionValueMapping",
       "autocomplete/Playground",
       "autocomplete/RenderGroup",
       "autocomplete/Sizes",
@@ -2351,6 +2343,7 @@
       "snackbars/AutohideSnackbar",
       "snackbars/ConsecutiveSnackbars",
       "snackbars/CustomizedSnackbars",
+      "snackbars/DialogSnackbar",
       "snackbars/DirectionSnackbar",
       "snackbars/FabIntegrationSnackbar",
       "snackbars/IntegrationNotistack",
@@ -2461,12 +2454,10 @@
       "checkboxes/IconCheckboxes",
       "checkboxes/IndeterminateCheckbox",
       "checkboxes/SizeCheckboxes",
-      "lists/CheckboxList",
       "lists/CheckboxListSecondary",
       "lists/InteractiveList",
       "table/EnhancedTable",
-      "transfer-list/SelectAllTransferList",
-      "transfer-list/TransferList"
+      "transfer-list/SelectAllTransferList"
     ],
     "MuiChip": [
       "autocomplete/CustomSingleValueRendering",
@@ -2538,7 +2529,8 @@
       "dialogs/ResponsiveDialog",
       "dialogs/ScrollDialog",
       "dialogs/SimpleDialogDemo",
-      "selects/DialogSelect"
+      "selects/DialogSelect",
+      "snackbars/DialogSnackbar"
     ],
     "MuiDialogActions": [
       "autocomplete/FreeSoloCreateOptionDialog",
@@ -2551,7 +2543,8 @@
       "dialogs/MaxWidthDialog",
       "dialogs/ResponsiveDialog",
       "dialogs/ScrollDialog",
-      "selects/DialogSelect"
+      "selects/DialogSelect",
+      "snackbars/DialogSnackbar"
     ],
     "MuiDialogContent": [
       "autocomplete/FreeSoloCreateOptionDialog",
@@ -2564,7 +2557,8 @@
       "dialogs/MaxWidthDialog",
       "dialogs/ResponsiveDialog",
       "dialogs/ScrollDialog",
-      "selects/DialogSelect"
+      "selects/DialogSelect",
+      "snackbars/DialogSnackbar"
     ],
     "MuiDialogTitle": [
       "autocomplete/FreeSoloCreateOptionDialog",
@@ -2578,7 +2572,8 @@
       "dialogs/ResponsiveDialog",
       "dialogs/ScrollDialog",
       "dialogs/SimpleDialogDemo",
-      "selects/DialogSelect"
+      "selects/DialogSelect",
+      "snackbars/DialogSnackbar"
     ],
     "MuiDivider": [
       "app-bar/DrawerAppBar",
@@ -3384,6 +3379,7 @@
       "snackbars/AutohideSnackbar",
       "snackbars/ConsecutiveSnackbars",
       "snackbars/CustomizedSnackbars",
+      "snackbars/DialogSnackbar",
       "snackbars/DirectionSnackbar",
       "snackbars/FabIntegrationSnackbar",
       "snackbars/PositionedSnackbar",

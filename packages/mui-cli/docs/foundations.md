@@ -14,8 +14,8 @@ One test helper prepares a build of each kind once and caches it in the test cac
 | Release version | `9.3.0`, installed from npm | network on first run | yes, through `--build` |
 | PR build | `https://pkg.pr.new/mui/material-ui/@mui/material@4a3b079`, a v10 alpha that adds Menu2 | network on first run | yes, through `--build` |
 | Project | a temporary project with `@mui/material@9.3.0` installed | network on first run | yes, the default inside a project |
-| material-ui checkout | a material-ui clone at tag `v9.4.0` with its dependencies installed | a clone path in `MUI_CLI_CHECKOUT_MATERIAL` | yes, the default inside the clone, or `--build checkout` |
-| mui-x checkout | a mui-x clone at tag `v9.14.0` with its dependencies installed | a clone path in `MUI_CLI_CHECKOUT_X` | yes, the default inside the clone, or `--build checkout` |
+| material-ui checkout | a material-ui clone at tag `v9.6.0` with its dependencies installed | a clone path in `MUI_CLI_CHECKOUT_MATERIAL` | yes, the default inside the clone, or `--build checkout` |
+| mui-x checkout | a mui-x clone at tag `v9.19.0` with its dependencies installed | a clone path in `MUI_CLI_CHECKOUT_X` | yes, the default inside the clone, or `--build checkout` |
 
 The `vendor/` copies cannot stand in for checkouts. They are sparse and have no installed dependencies.
 

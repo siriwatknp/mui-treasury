@@ -566,7 +566,14 @@
         "chartsPanelDataSearchContainer": "the charts integration panel needs a charts renderer (@mui/x-charts-premium) this build does not render",
         "chartsPanelHeader": "the charts integration panel needs a charts renderer (@mui/x-charts-premium) this build does not render",
         "chartsPanelTitle": "the charts integration panel needs a charts renderer (@mui/x-charts-premium) this build does not render",
-        "chartsPanelChartSelection": "the charts integration panel needs a charts renderer (@mui/x-charts-premium) this build does not render"
+        "chartsPanelChartSelection": "the charts integration panel needs a charts renderer (@mui/x-charts-premium) this build does not render",
+        "root--formulaReferencePicking": "exists only while a click on a cell writes a reference into a formula being edited (Premium formulas)",
+        "cell--computed": "exists only on a Premium computed column (formulas), which this render does not set up",
+        "cell--computedError": "exists only on a Premium computed column (formulas), which this render does not set up",
+        "columnHeader--computed": "exists only on a Premium computed column (formulas), which this render does not set up",
+        "columnHeader--computedInvalid": "exists only on a Premium computed column (formulas), which this render does not set up",
+        "columnHeader--reorderTarget": "exists only while a keyboard reorder press would move the column",
+        "row--reorderTarget": "exists only while a keyboard reorder press would move the row"
       },
       "slotVariant": {
         "cell--pinnedLeft": "premium",
