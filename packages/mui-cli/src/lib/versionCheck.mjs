@@ -30,15 +30,15 @@ export function compareVersions(built, installed) {
     if (hMajor !== wMajor) {
       return {
         lib,
-        level: 'error',
-        message: `${name} ${have} ≠ major ${wMajor} this CLI targets — install the CLI version whose major matches (npm i -D @siriwatknp/mui-cli@${hMajor})`,
+        level: 'warn',
+        message: `${name} ${have}: this CLI's recipes and copy of the docs come from ${want} (v${wMajor}) — annotate renders ${have} but parts may be missing or differ`,
       };
     }
     if (hMinor !== wMinor) {
       return {
         lib,
         level: 'warn',
-        message: `${name} ${have}, data built with ${want} — static answers reflect ${want} defaults; verify with --measure`,
+        message: `${name} ${have}, data built with ${want} — annotate renders ${have}; its recipes come from ${want}`,
       };
     }
     return { lib, level: 'ok', message: `${name} ${have} matches data (${want})` };

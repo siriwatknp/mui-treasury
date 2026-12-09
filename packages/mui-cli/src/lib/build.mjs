@@ -30,7 +30,7 @@ export function materialCacheRoot(env = process.env) {
   return path.join(cacheRoot(env), 'material');
 }
 
-const materialIn = (from) => {
+export const materialIn = (from) => {
   try {
     return fs.realpathSync(path.dirname(createRequire(path.join(from, 'package.json')).resolve('@mui/material/package.json')));
   } catch {
@@ -58,7 +58,7 @@ const cliBuild = () => {
   return loaded('cli', own);
 };
 
-function setting(cwd) {
+export function buildSetting(cwd) {
   for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
     const file = path.join(dir, 'package.json');
     if (fs.existsSync(file)) {
@@ -118,7 +118,7 @@ async function install({ spec, label, folder }) {
 }
 
 export async function resolveBuild({ flag, cwd = process.cwd(), demoLink = null } = {}) {
-  const chosen = flag !== undefined ? parseBuild(flag) : (setting(cwd) ?? (demoLink ? parseBuild(demoLink) : null));
+  const chosen = flag !== undefined ? parseBuild(flag) : (buildSetting(cwd) ?? (demoLink ? parseBuild(demoLink) : null));
   if (chosen?.kind === 'version' || chosen?.kind === 'pr') {
     return { ...loaded(chosen.kind, await install(chosen)), label: chosen.label };
   }

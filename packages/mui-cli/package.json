@@ -1,6 +1,6 @@
 {
   "name": "@siriwatknp/mui-cli",
-  "version": "9.0.0-alpha.0",
+  "version": "0.4.0",
   "description": "Agent-facing CLI for Material UI and MUI X: docs demos as runnable code, and components rendered with their measurements drawn on them",
   "author": "Siriwat Kunaporn <siriwatkunaporn@gmail.com>",
   "license": "MIT",
@@ -98,7 +98,6 @@
     "web-features": "^3.40.1"
   },
   "publishConfig": {
-    "access": "public",
-    "tag": "next"
+    "access": "public"
   }
 }

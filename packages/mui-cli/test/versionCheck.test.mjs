@@ -13,10 +13,10 @@ test('minor mismatch warns, in either direction', () => {
   assert.equal(levels({ material: '9.4.0' }, { material: '9.6.0' }).material, 'warn');
 });
 
-test('major mismatch is an error naming the right CLI major', () => {
+test('another major warns that annotate renders it but recipes come from the data version', () => {
   const [material] = compareVersions({ material: '9.4.0' }, { material: '10.0.0' });
-  assert.equal(material.level, 'error');
-  assert.match(material.message, /@siriwatknp\/mui-cli@10/);
+  assert.equal(material.level, 'warn');
+  assert.match(material.message, /Material UI 10\.0\.0: this CLI's recipes and copy of the docs come from 9\.4\.0 \(v9\) — annotate renders 10\.0\.0/);
 });
 
 test('missing Material UI is an error; missing MUI X is fine', () => {

@@ -126,7 +126,16 @@ for (const [slug, { components, url }] of Object.entries(PAGES)) {
   };
   const demos = [];
   const assets = {}; // name → { file, source } — data files demos import (page-level, deduped)
+  let inFence = false;
   for (const line of md.split('\n')) {
+    if (/^```/.test(line)) {
+      inFence = !inFence;
+      flush();
+      continue;
+    }
+    if (inFence) {
+      continue;
+    }
     const heading = /^(#{2,3})\s+(.+)$/.exec(line);
     if (heading) {
       if (heading[1] === '##') {
