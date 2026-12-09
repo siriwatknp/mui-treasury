@@ -30,7 +30,7 @@ export function materialCacheRoot(env = process.env) {
   return path.join(cacheRoot(env), 'material');
 }
 
-const materialIn = (from) => {
+export const materialIn = (from) => {
   try {
     return fs.realpathSync(path.dirname(createRequire(path.join(from, 'package.json')).resolve('@mui/material/package.json')));
   } catch {

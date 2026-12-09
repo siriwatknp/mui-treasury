@@ -19,7 +19,7 @@ mui demos Button BasicButtons,OutlinedButtons  # several demos composed into ONE
 mui demos Button:BasicButtons Chip:BasicChips -o demos.tsx --theme ./src/theme.ts
 ```
 
-The demos come from the build you're working with, and the first line on stderr says which: inside a material-ui clone, its docs source (a component the branch adds included); else the docs the project's `@mui/material` ships (9.5.0 and later); else the CLI's copy. `--build <pkg.pr.new link>` reads a PR build's docs. Composing always uses the CLI's copy.
+The demos come from the build you're working with, and the first line on stderr says which: inside a material-ui or mui-x clone, its docs source (a component the branch adds included); else, for Material UI, the docs the project's `@mui/material` ships (9.5.0 and later); else the CLI's copy. `--build <pkg.pr.new link>` reads a PR build's docs. Composing always uses the CLI's copy.
 
 Details, MUI X products and the notes a composed file prints: `references/demos.md`.
 

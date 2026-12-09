@@ -4,16 +4,17 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildSetting, resolveBuild } from './build.mjs';
+import { buildSetting, materialIn, resolveBuild } from './build.mjs';
 import { checkoutAt } from './checkout.mjs';
 import { demoSource, demosFor } from './demos.mjs';
+import { xDemoSource } from './demosX.mjs';
 
 const CHECKOUT_DOCS = 'docs/data/material/components';
 const PACKAGE_DOCS = 'docs/material-ui';
 
 const read = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null);
 
-const clean = (text) =>
+export const clean = (text) =>
   text
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/[`*]/g, '')
@@ -38,10 +39,11 @@ export function pageComponents(md) {
  * demo is a `{{"demo": "Name.js"}}` or `{{"component": "file://./demos/x/index.ts"}}` marker, which `resolve` turns
  * into source; in the markdown a package ships (`inline`), it is a code block holding `export default function Name`.
  */
-export function pageDemos(md, { resolve = () => null, inline = false } = {}) {
+export function pageDemos(md, { resolve = () => null, inline = false, prefix = '', tidy = clean, title = (text) => text.trim() } = {}) {
   const body = md.replace(/^---\n[\s\S]*?\n---\n/, '');
   const demos = [];
-  let h2 = 'Overview';
+  const under = (text) => (prefix ? `${prefix} › ${text}` : text);
+  let h2 = prefix || 'Overview';
   let h3 = null;
   let paragraphs = [];
   let current = [];
@@ -54,7 +56,7 @@ export function pageDemos(md, { resolve = () => null, inline = false } = {}) {
   };
   const add = (demo) => {
     flush();
-    demos.push({ ...demo, section: h3 ? `${h2} › ${h3}` : h2, description: firstSentence(clean(paragraphs.at(-1) ?? '')) });
+    demos.push({ ...demo, section: h3 ? `${h2} › ${h3}` : h2, description: firstSentence(tidy(paragraphs.at(-1) ?? '')) });
     paragraphs = [];
   };
   for (const line of body.split('\n')) {
@@ -79,7 +81,7 @@ export function pageDemos(md, { resolve = () => null, inline = false } = {}) {
     }
     const heading = /^(#{2,3})\s+(.+)$/.exec(line);
     if (heading) {
-      [h2, h3] = heading[1] === '##' ? [heading[2].trim(), null] : [h2, heading[2].trim()];
+      [h2, h3] = heading[1] === '##' ? [under(title(heading[2])), null] : [h2, title(heading[2])];
       paragraphs = [];
       current = [];
       continue;
@@ -94,7 +96,7 @@ export function pageDemos(md, { resolve = () => null, inline = false } = {}) {
     }
     if (!line.trim()) {
       flush();
-    } else if (!line.startsWith('{{') && !line.startsWith(':::') && !line.startsWith('<') && !line.startsWith('#')) {
+    } else if (!line.startsWith('{{') && !line.startsWith(':::') && !line.startsWith('<')) {
       current.push(line.trim());
     }
   }
@@ -102,7 +104,7 @@ export function pageDemos(md, { resolve = () => null, inline = false } = {}) {
 }
 
 /** A demo marker in a clone's page → its source: `Name` (Name.tsx + Name.js twin) or `./demos/x/index.ts` (the file it wraps). */
-function checkoutDemo(dir, marker) {
+export function checkoutDemo(dir, marker) {
   if (!marker.startsWith('./')) {
     const tsx = read(path.join(dir, `${marker}.tsx`));
     const js = read(path.join(dir, `${marker}.js`));
@@ -145,30 +147,53 @@ function packagePage(docsDir, label, preferred) {
   return found && { url: found.file, demos: pageDemos(found.md, { inline: true }) };
 }
 
-const copyVersion = () => demoSource().replace(/^v/, '');
+const versionAt = (file) => JSON.parse(read(file) ?? '{}').version ?? 'source';
 
-/** Where a run's demos come from: { kind: 'checkout' | 'package' | 'copy', version, path?, root?, docs? } */
-export async function demosSource({ flag, cwd = process.cwd() } = {}) {
-  if (flag === undefined && !buildSetting(cwd)) {
-    const root = checkoutAt(cwd);
-    if (root && fs.existsSync(path.join(root, CHECKOUT_DOCS))) {
-      const version = JSON.parse(read(path.join(root, 'packages/mui-material/package.json')) ?? '{}').version ?? 'source';
-      return { kind: 'checkout', version, root };
-    }
+/** The material-ui or mui-x clone `cwd` is in, told apart by the docs it holds. */
+function cloneDocs(cwd) {
+  const root = checkoutAt(cwd);
+  if (root && fs.existsSync(path.join(root, CHECKOUT_DOCS))) {
+    return { repo: 'material-ui', root, version: versionAt(path.join(root, 'packages/mui-material/package.json')) };
+  }
+  if (root && fs.existsSync(path.join(root, 'docs/data/data-grid'))) {
+    return { repo: 'mui-x', root, version: versionAt(path.join(root, 'packages/x-data-grid/package.json')) };
+  }
+  return null;
+}
+
+const materialDocs = (materialDir, version) => {
+  const docs = materialDir && path.join(materialDir, PACKAGE_DOCS);
+  return docs && fs.existsSync(docs) ? { library: 'material', kind: 'package', version, docs } : { library: 'material', kind: 'copy', version: demoSource().replace(/^v/, ''), build: version };
+};
+
+/**
+ * Where a run's Material UI and MUI X demos come from: { material, x }, each { kind: 'checkout' | 'package' | 'copy',
+ * version, root?, docs? }. A clone is read from source; otherwise Material UI demos come from the docs the build's
+ * @mui/material ships, and MUI X demos (no package ships docs) from the CLI's copy.
+ */
+export async function demosSources({ flag, cwd = process.cwd() } = {}) {
+  const followsClone = (flag === undefined && !buildSetting(cwd)) || flag === 'checkout';
+  const clone = followsClone ? cloneDocs(cwd) : null;
+  if (flag === 'checkout' && !clone) {
+    throw new Error(`--build checkout: ${path.resolve(cwd)} is not inside a material-ui or mui-x clone with its docs`);
+  }
+  const x = clone?.repo === 'mui-x' ? { library: 'x', kind: 'checkout', repo: 'mui-x', root: clone.root, version: clone.version } : { library: 'x', kind: 'copy', version: xDemoSource().replace(/^v/, '') };
+  if (clone?.repo === 'material-ui') {
+    return { material: { library: 'material', kind: 'checkout', repo: 'material-ui', root: clone.root, version: clone.version }, x };
+  }
+  if (clone) {
+    const materialDir = materialIn(clone.root);
+    return { material: materialDocs(materialDir, materialDir ? versionAt(path.join(materialDir, 'package.json')) : null), x };
   }
   const build = await resolveBuild({ flag, cwd });
-  const docs = path.join(build.path, PACKAGE_DOCS);
-  if (build.kind !== 'checkout' && fs.existsSync(docs)) {
-    return { kind: 'package', version: build.version, docs };
-  }
-  return { kind: 'copy', version: copyVersion(), build: build.version };
+  return { material: materialDocs(build.path, build.version), x };
 }
 
 export const describeSource = (source) =>
   ({
-    checkout: `the material-ui clone at ${source.root} (@mui/material ${source.version})`,
+    checkout: `the ${source.repo} clone at ${source.root} (${source.repo === 'mui-x' ? 'MUI X' : '@mui/material'} ${source.version})`,
     package: `the docs shipped with @mui/material ${source.version}`,
-    copy: `the CLI's copy of the Material UI ${source.version} docs${source.build ? ` (@mui/material ${source.build} ships no docs)` : ''}`,
+    copy: `the CLI's copy of the ${source.library === 'x' ? 'MUI X' : 'Material UI'} ${source.version} docs${source.build ? ` (@mui/material ${source.build} ships no docs)` : ''}`,
   })[source.kind];
 
 /** One component's docs page from `source`, or null. */

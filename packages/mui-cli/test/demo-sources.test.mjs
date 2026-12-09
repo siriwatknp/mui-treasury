@@ -63,6 +63,34 @@ write(path.join(components, 'gadget/gadget.md'), '---\ncomponents: Gadget, Gadge
 write(path.join(components, 'gadget/demos/basic/index.ts'), "import { createDemo } from '@mui/internal-core-docs/utils/createDemo';\n\nimport BasicGadget from './BasicGadget';\nimport ClientProvider from './client';\n\nexport default createDemo(import.meta.url, BasicGadget, { ClientProvider });\n");
 write(path.join(components, 'gadget/demos/basic/BasicGadget.tsx'), 'export default function BasicGadget() {\n  return null;\n}\n');
 
+const xClone = path.join(root, 'mui-x');
+const grid = path.join(xClone, 'docs/data/data-grid');
+write(path.join(xClone, 'vitest.shared.mts'), 'export const alias = {};\n');
+write(path.join(xClone, 'packages/x-data-grid/package.json'), JSON.stringify({ name: '@mui/x-data-grid', version: '9.99.0' }));
+write(path.join(grid, 'overview/overview.md'), '# Data Grid - Overview\n\n## Basic\n\nThe simplest grid.\n\n{{"demo": "SimpleGrid.js", "bg": "inline"}}\n');
+write(path.join(grid, 'overview/SimpleGrid.tsx'), "import { DataGrid } from '@mui/x-data-grid';\n\nexport default function SimpleGrid() {\n  return <DataGrid rows={[]} columns={[]} />;\n}\n");
+write(path.join(grid, 'filtering/index.md'), '# Data Grid - Filtering\n\n## Quick filter\n\nFilter as you type.\n\n{{"demo": "QuickFilterGrid.js"}}\n');
+write(path.join(grid, 'filtering/QuickFilterGrid.tsx'), "import { DataGridPro } from '@mui/x-data-grid-pro';\n\nexport default function QuickFilterGrid() {\n  return <DataGridPro rows={[]} columns={[]} />;\n}\n");
+write(path.join(grid, 'filtering/header-filters.md'), '# Data Grid - Header filters\n\n## Basic\n\nFilters in the header.\n\n{{"demo": "HeaderFilterGrid.js"}}\n');
+write(path.join(grid, 'filtering/HeaderFilterGrid.tsx'), "import { DataGridPremium } from '@mui/x-data-grid-premium';\n\nexport default function HeaderFilterGrid() {\n  return null;\n}\n");
+
+test('inside a mui-x clone, MUI X demos come from its docs source, with features, sub-page sections and plans', () => {
+  const list = mui(xClone, '--json', 'demos', 'DataGrid');
+  assert.equal(list.status, 0, list.stderr);
+  assert.deepEqual(
+    list.data.demos.map((d) => [d.name, d.feature, d.plan, d.section]),
+    [
+      ['QuickFilterGrid', 'filtering', 'pro', 'Quick filter'],
+      ['HeaderFilterGrid', 'filtering', 'premium', 'Header filters › Basic'],
+      ['SimpleGrid', 'overview', 'community', 'Basic'],
+    ],
+  );
+  assert.match(mui(xClone, 'demos', 'DataGrid').stderr, /demos from the mui-x clone at .* \(MUI X 9\.99\.0\)/);
+  assert.match(mui(xClone, 'demos', 'DataGrid', 'QuickFilterGrid').stdout, /export default function QuickFilterGrid/);
+  assert.match(mui(xClone, 'demos', 'DataGrid', 'filtering').stdout, /HeaderFilterGrid/);
+  assert.match(mui(xClone, 'demos', 'Button').stderr, /the CLI's copy of the Material UI 9\.4\.0 docs/);
+});
+
 test('a build that ships its docs gives its own demos, with sections, descriptions and the source', () => {
   const list = mui(project, '--json', 'demos', 'Widget');
   assert.equal(list.status, 0, list.stderr);
