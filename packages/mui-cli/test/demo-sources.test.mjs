@@ -1,0 +1,113 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const BIN = path.resolve(fileURLToPath(import.meta.url), '../../bin/mui.mjs');
+const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'demo-sources-')));
+const write = (file, text) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+};
+const mui = (cwd, ...args) => {
+  const r = spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: path.join(root, 'cache') } });
+  return { ...r, data: r.stdout.startsWith('{') ? JSON.parse(r.stdout).data : null };
+};
+const fence = (lang, body) => ['```' + lang, body, '```'].join('\n');
+
+const WIDGET_PAGE = `---
+productId: material-ui
+title: React Widget component
+components: Widget, WidgetItem
+---
+
+# Widget
+
+## Basic widget
+
+A [widget](/x) shows one thing. It has more to say.
+
+${fence('tsx', "import Widget from '@mui/material/Widget';\n\nexport default function BasicWidget() {\n  return <Widget />;\n}")}
+
+Use it like this:
+
+${fence('jsx', '<Widget dense />')}
+
+### Plain JavaScript
+
+Some demos only have JavaScript.
+
+${fence('jsx', 'export default function JsOnlyWidget() {\n  return null;\n}')}
+`;
+
+const project = path.join(root, 'project');
+write(path.join(project, 'package.json'), '{ "private": true }\n');
+write(path.join(project, 'node_modules/@mui/material/package.json'), JSON.stringify({ name: '@mui/material', version: '9.9.0' }));
+write(path.join(project, 'node_modules/@mui/material/docs/material-ui/react-widget.md'), WIDGET_PAGE);
+
+const older = path.join(root, 'older');
+write(path.join(older, 'package.json'), '{ "private": true }\n');
+write(path.join(older, 'node_modules/@mui/material/package.json'), JSON.stringify({ name: '@mui/material', version: '9.4.0' }));
+
+const clone = path.join(root, 'material-ui');
+const components = path.join(clone, 'docs/data/material/components');
+write(path.join(clone, 'vitest.shared.mts'), 'export const alias = {};\n');
+write(path.join(clone, 'packages/mui-material/package.json'), JSON.stringify({ name: '@mui/material', version: '10.0.0-alpha.1' }));
+write(path.join(components, 'widget/widget.md'), '---\ncomponents: Widget\n---\n\n# Widget\n\n## Basic widget\n\nThe widget from source.\n\n{{"demo": "BasicWidget.js"}}\n');
+write(path.join(components, 'widget/BasicWidget.tsx'), 'export default function BasicWidget(): React.ReactNode {\n  return null;\n}\n');
+write(path.join(components, 'widget/BasicWidget.js'), 'export default function BasicWidget() {\n  return null;\n}\n');
+write(path.join(components, 'gadget/gadget.md'), '---\ncomponents: Gadget, GadgetItem\n---\n\n# Gadget\n\n## Basic gadget\n\nA gadget in a demo folder.\n\n{{"component": "file://./demos/basic/index.ts"}}\n');
+write(path.join(components, 'gadget/demos/basic/index.ts'), "import { createDemo } from '@mui/internal-core-docs/utils/createDemo';\n\nimport BasicGadget from './BasicGadget';\nimport ClientProvider from './client';\n\nexport default createDemo(import.meta.url, BasicGadget, { ClientProvider });\n");
+write(path.join(components, 'gadget/demos/basic/BasicGadget.tsx'), 'export default function BasicGadget() {\n  return null;\n}\n');
+
+test('a build that ships its docs gives its own demos, with sections, descriptions and the source', () => {
+  const list = mui(project, '--json', 'demos', 'Widget');
+  assert.equal(list.status, 0, list.stderr);
+  assert.deepEqual(
+    list.data.demos.map(({ name, section, description }) => [name, section, description]),
+    [
+      ['BasicWidget', 'Basic widget', 'A widget shows one thing.'],
+      ['JsOnlyWidget', 'Basic widget › Plain JavaScript', 'Some demos only have JavaScript.'],
+    ],
+  );
+  assert.deepEqual(list.data.from, { kind: 'package', version: '9.9.0', path: path.join(project, 'node_modules/@mui/material/docs/material-ui/react-widget.md') });
+  assert.match(mui(project, 'demos', 'Widget').stderr, /demos from the docs shipped with @mui\/material 9\.9\.0/);
+  assert.match(mui(project, 'demos', 'WidgetItem', 'BasicWidget').stdout, /export default function BasicWidget\(\) \{\n {2}return <Widget \/>;/);
+});
+
+test('--js prints a demo the docs wrote in JavaScript, and says so when there is none', () => {
+  assert.match(mui(project, 'demos', 'Widget', 'JsOnlyWidget', '--js').stdout, /export default function JsOnlyWidget/);
+  const missing = mui(project, 'demos', 'Widget', 'BasicWidget', '--js');
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /BasicWidget has no JavaScript version in the docs shipped with @mui\/material 9\.9\.0/);
+});
+
+test('inside a material-ui clone, demos come from its docs source, in either page format', () => {
+  const legacy = mui(path.join(clone, 'docs'), '--json', 'demos', 'Widget');
+  assert.equal(legacy.status, 0, legacy.stderr);
+  assert.deepEqual(legacy.data.demos.map((d) => [d.name, d.section, d.description]), [['BasicWidget', 'Basic widget', 'The widget from source.']]);
+  assert.equal(legacy.data.from.kind, 'checkout');
+  assert.match(mui(clone, 'demos', 'Widget', 'BasicWidget').stdout, /React\.ReactNode/);
+  assert.doesNotMatch(mui(clone, 'demos', 'Widget', 'BasicWidget', '--js').stdout, /React\.ReactNode/);
+  assert.match(mui(clone, 'demos', 'GadgetItem', 'BasicGadget').stdout, /export default function BasicGadget/);
+});
+
+test('a build without shipped docs, or --build cli, falls back to the CLI copy of the docs', () => {
+  const plain = mui(older, '--json', 'demos', 'Button');
+  assert.equal(plain.data.from.kind, 'copy');
+  assert.match(mui(older, 'demos', 'Button').stderr, /the CLI's copy of the Material UI 9\.4\.0 docs \(@mui\/material 9\.4\.0 ships no docs\)/);
+  assert.equal(mui(project, '--json', 'demos', 'Button', '--build', 'cli').data.from.kind, 'copy');
+  assert.equal(mui(project, '--json', 'demos', 'Widget', '--build', 'cli').status, 1);
+});
+
+test('composing works on the CLI copy only, and says so', () => {
+  const composed = mui(project, 'demos', 'Button', 'BasicButtons,OutlinedButtons');
+  assert.equal(composed.status, 0, composed.stderr);
+  assert.match(composed.stderr, /composing uses the CLI's copy of the Material UI 9\.4\.0 docs/);
+  const onlyInBuild = mui(project, 'demos', 'Widget', 'BasicWidget,JsOnlyWidget');
+  assert.equal(onlyInBuild.status, 1);
+  assert.match(onlyInBuild.stderr, /composing uses the CLI's copy of the Material UI 9\.4\.0 docs, which has no demos for Widget/);
+});

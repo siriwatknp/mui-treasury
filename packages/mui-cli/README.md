@@ -40,7 +40,7 @@ npx mui annotate Button --props size=small
 npx mui annotate Menu2Item --demo https://github.com/mui/material-ui/blob/f350a0f/docs/data/material/components/menu2/demos/basic/BasicMenu2.tsx
 ```
 
-Inside a material-ui or mui-x clone, `annotate` renders the clone's source, so a source edit shows in the next run. `--build 9.3.0` or `--build <pkg.pr.new link>` renders another release or PR build, and every run prints the build it rendered. `--theme <file>` renders under your theme.
+`demos` reads the docs of the build you work with: inside a material-ui clone its docs source, else the docs the project's `@mui/material` ships (9.5.0 and later), else the CLI's copy of the 9.4.0 docs; `--build <pkg.pr.new link>` reads a PR build's docs. Inside a material-ui or mui-x clone, `annotate` renders the clone's source, so a source edit shows in the next run. `--build 9.3.0` or `--build <pkg.pr.new link>` renders another release or PR build, and every run prints the build it rendered. `--theme <file>` renders under your theme.
 
 ## Limits
 

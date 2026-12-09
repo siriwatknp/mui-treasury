@@ -19,6 +19,8 @@ mui demos Button BasicButtons,OutlinedButtons  # several demos composed into ONE
 mui demos Button:BasicButtons Chip:BasicChips -o demos.tsx --theme ./src/theme.ts
 ```
 
+The demos come from the build you're working with, and the first line on stderr says which: inside a material-ui clone, its docs source (a component the branch adds included); else the docs the project's `@mui/material` ships (9.5.0 and later); else the CLI's copy. `--build <pkg.pr.new link>` reads a PR build's docs. Composing always uses the CLI's copy.
+
 Details, MUI X products and the notes a composed file prints: `references/demos.md`.
 
 ## Pictures
@@ -34,6 +36,7 @@ Open every PNG it prints and look at it before you describe the result. Quote th
 
 - Inside a material-ui or mui-x clone, `mui annotate` renders the clone's source. An edit shows in the next run, and nothing is written into the clone.
 - `--build <pkg.pr.new link pinned to a commit>` renders a PR's build; `--build 9.3.0` renders a release. Run once per build and compare the PNGs. Every run prints the build it rendered.
-- A component the PR adds needs `--demo` with the PR's docs demo link, pinned to the commit. The link also picks that commit's PR build.
+- `mui demos <NewComponent>` inside the PR's clone, or with `--build <its pkg.pr.new link>`, lists the PR's own demos for a component it adds.
+- A component the PR adds needs `--demo` to annotate: the PR's docs demo file, or its link pinned to the commit. The link also picks that commit's PR build.
 
 Slots, MUI X parts, label collisions and builds: `references/pictures.md`.

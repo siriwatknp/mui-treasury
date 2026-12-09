@@ -60,9 +60,27 @@ async function compose(program, pairs, options) {
   if (!pairs.length) {
     throw new Error('name the demos to compose, e.g. `mui demos Button BasicButtons,OutlinedButtons`');
   }
+  const { demosSource, describeSource } = await import('../lib/docsPages.mjs');
+  const { demosFor, demoSource } = await import('../lib/demos.mjs');
+  const copy = `the CLI's copy of the Material UI ${demoSource().replace(/^v/, '')} docs`;
+  const missing = [];
+  for (const { component } of pairs) {
+    if (!component.includes('/') && !(await demosFor(component))) {
+      missing.push(component.replace(/^Mui/, ''));
+    }
+  }
+  if (missing.length) {
+    throw new Error(`composing uses ${copy}, which has no demos for ${[...new Set(missing)].join(', ')}`);
+  }
+  const source = await demosSource({ flag: options.build });
+  if (source.kind !== 'copy') {
+    note('·', `composing uses ${copy}, not ${describeSource(source)}`);
+  }
   const { composePicks } = await import('../lib/composePicks.mjs');
   await composePicks(program, pairs, options);
 }
+
+const note = (mark, text) => console.error(`${mark} ${text}`);
 
 export async function run(program, name, rest, options) {
   const args = [name, ...rest];
@@ -85,14 +103,23 @@ export async function run(program, name, rest, options) {
       return;
     }
     requireDemoToCompose(demo, options, `mui demos ${target.label} <Demo>`);
-    await handleCoreDemos(program, target.component, { demo, js: options.js, copy: options.copy });
+    const { demoPage, demosSource, describeSource } = await import('../lib/docsPages.mjs');
+    const from = await demosSource({ flag: options.build });
+    const describe = describeSource(from);
+    if (!program.opts().json) {
+      note('📚', `demos from ${describe}`);
+    }
+    await handleCoreDemos(program, target.component, { demo, js: options.js, copy: options.copy }, { page: await demoPage(from, target.component), from, describe });
     return;
   }
   const [second, third, extra] = rest;
   if (extra) {
     throw new Error(`\`mui demos ${target.label} [feature] <Demo>\` takes one demo argument (a comma list composes several), got also: ${extra}`);
   }
-  const { xProduct, xDemosFor, xAllDemos } = await import('../lib/demosX.mjs');
+  const { xProduct, xDemosFor, xAllDemos, xDemoSource } = await import('../lib/demosX.mjs');
+  if (!program.opts().json && !composing(rest[1] ?? rest[0], options)) {
+    note('📚', `demos from the CLI's copy of the MUI X ${xDemoSource().replace(/^v/, '')} docs`);
+  }
   const { renderDemoList, printOneDemo } = await import('../lib/xRender.mjs');
   const { product, label } = target;
   const page = second ? xDemosFor(product, second) : null;

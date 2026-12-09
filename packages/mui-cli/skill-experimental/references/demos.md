@@ -12,6 +12,16 @@ mui demos Switch ControlledSwitches --js  # the docs' own JavaScript version
 
 Names are PascalCase, the way they're exported: `Chip`, `TextField`.
 
+## Which docs
+
+The first line on stderr names the source:
+
+- inside a material-ui clone (any branch, a PR's too): its `docs/data/material/components` source, so a component the branch adds has its demos
+- else the markdown docs the project's `@mui/material` ships (9.5.0 and later, PR builds included), so the demos match the installed version
+- else the CLI's copy of the Material UI 9.4.0 docs
+
+`--build <spec>` picks another: `--build https://pkg.pr.new/mui/material-ui/@mui/material@<commit>` reads that PR build's docs, `--build cli` the CLI's copy. `--json` carries the source as `from` (kind, version, page path). `--js` works when that source has a JavaScript version of the demo. MUI X demos always come from the CLI's copy (MUI X 9.14.0), and composing (below) always uses the CLI's copy.
+
 ## MUI X (DataGrid, Charts, DatePickers, TreeView)
 
 ```bash

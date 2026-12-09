@@ -19,5 +19,5 @@ export async function demosFor(component) {
 
 /** The demo in the requested language: the official .js twin for `js`, the stored source otherwise. */
 export function demoIn(demo, js) {
-  return js && demo.js ? { source: demo.js, lang: 'js', analysis: demo.analysis.js } : { source: demo.source, lang: demo.lang, analysis: demo.analysis.source };
+  return js && demo.js ? { source: demo.js, lang: 'js', analysis: demo.analysis?.js } : { source: demo.source, lang: demo.lang, analysis: demo.analysis?.source };
 }
