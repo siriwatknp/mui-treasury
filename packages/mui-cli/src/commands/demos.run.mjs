@@ -76,7 +76,7 @@ async function compose(program, pairs, options) {
     throw new Error(`composing uses ${copy}, which has no demos for ${[...new Set(missing)].join(', ')}`);
   }
   const sources = await demosSources({ flag: options.build });
-  const used = [pairs.some(({ component }) => !component.includes('/')) && sources.material, pairs.some(({ component }) => component.includes('/')) && sources.x];
+  const used = [pairs.some(({ component }) => !component.includes('/')) && (await sources.material()), pairs.some(({ component }) => component.includes('/')) && sources.x];
   for (const source of used.filter((s) => s && s.kind !== 'copy')) {
     note('·', `composing uses ${copies[source.library]}, not ${describeSource(source)}`);
   }
@@ -108,7 +108,7 @@ export async function run(program, name, rest, options) {
     }
     requireDemoToCompose(demo, options, `mui demos ${target.label} <Demo>`);
     const { demoPage, demosSources, describeSource } = await import('../lib/docsPages.mjs');
-    const from = (await demosSources({ flag: options.build })).material;
+    const from = await (await demosSources({ flag: options.build })).material();
     const describe = describeSource(from);
     if (!program.opts().json) {
       note('📚', `demos from ${describe}`);
@@ -126,6 +126,7 @@ export async function run(program, name, rest, options) {
   const { product, label } = target;
   const source = (await demosSources({ flag: options.build })).x;
   const catalog = xCatalog(source, product);
+  const from = { kind: source.kind, version: source.version, ...(source.root ? { path: source.root } : {}) };
   const page = second ? catalog.page(second) : null;
   if (second && !page && third) {
     throw new Error(`no feature '${second}' in ${label} — features: ${catalog.features.map((f) => f.feature).join(', ')}`);
@@ -146,12 +147,12 @@ export async function run(program, name, rest, options) {
     if (options.js && found && !found.js && source.kind !== 'copy') {
       throw new Error(`${demo} has no JavaScript version in ${describeSource(source)}`);
     }
-    await printOneDemo(program, { product, feature: demoPage.feature, url: demoPage.url, demos: demoPage.demos }, demo, options);
+    await printOneDemo(program, { product, feature: demoPage.feature, url: demoPage.url, demos: demoPage.demos, from }, demo, options);
     return;
   }
   if (!feature) {
-    renderDemoList(program, { product, label, url: catalog.url, demos: catalog.all, feature: null });
+    renderDemoList(program, { product, label, url: catalog.url, demos: catalog.all, feature: null, from });
     return;
   }
-  renderDemoList(program, { product, label, url: page.url, demos: page.demos, feature });
+  renderDemoList(program, { product, label, url: page.url, demos: page.demos, feature, from });
 }

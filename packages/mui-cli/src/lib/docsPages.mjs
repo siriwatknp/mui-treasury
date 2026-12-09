@@ -4,7 +4,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildSetting, materialIn, resolveBuild } from './build.mjs';
+import { buildSetting, materialIn, parseBuild, resolveBuild } from './build.mjs';
 import { checkoutAt } from './checkout.mjs';
 import { demoSource, demosFor } from './demos.mjs';
 import { xDemoSource } from './demosX.mjs';
@@ -12,7 +12,10 @@ import { xDemoSource } from './demosX.mjs';
 const CHECKOUT_DOCS = 'docs/data/material/components';
 const PACKAGE_DOCS = 'docs/material-ui';
 
-const read = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null);
+const read = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') : null);
+
+/** A shipped page's demo: a tsx block with a default-exported function, or any block ending in `export default Name;` (hand-written snippets use `export default function` in jsx). */
+const inlineDemoName = (lang, source) => /^export default (\w+);\s*$/m.exec(source)?.[1] ?? (lang === 'tsx' || lang === 'ts' ? /^export default function (\w+)/m.exec(source)?.[1] : undefined);
 
 export const clean = (text) =>
   text
@@ -63,8 +66,8 @@ export function pageDemos(md, { resolve = () => null, inline = false, prefix = '
     if (block) {
       if (line.startsWith('```')) {
         const source = `${block.lines.join('\n')}\n`;
-        const name = /export default function (\w+)/.exec(source)?.[1];
-        if (inline && name) {
+        const name = inline && inlineDemoName(block.lang, source);
+        if (name) {
           add({ name, ...(block.lang === 'tsx' || block.lang === 'ts' ? { lang: 'tsx', source } : { lang: 'js', source, js: source }) });
         }
         block = null;
@@ -111,7 +114,7 @@ export function checkoutDemo(dir, marker) {
     return tsx || js ? { name: marker, lang: tsx ? 'tsx' : 'js', source: tsx ?? js, ...(js ? { js } : {}) } : null;
   }
   const index = path.join(dir, marker);
-  const imported = [...(read(index) ?? '').matchAll(/^import (\w+) from '\.\/(\w+)';$/gm)].find(([, , file]) => file !== 'client');
+  const imported = [...(read(index) ?? '').matchAll(/^import (\w+) from ['"]\.\/([\w-]+?)(?:\.[jt]sx?)?['"];?\s*$/gm)].find(([, , file]) => file !== 'client');
   if (!imported) {
     return null;
   }
@@ -161,39 +164,48 @@ function cloneDocs(cwd) {
   return null;
 }
 
-const materialDocs = (materialDir, version) => {
+const materialCopy = (note = null) => ({ library: 'material', kind: 'copy', version: demoSource().replace(/^v/, ''), note });
+
+const materialDocs = (materialDir, version, label = null) => {
   const docs = materialDir && path.join(materialDir, PACKAGE_DOCS);
-  return docs && fs.existsSync(docs) ? { library: 'material', kind: 'package', version, docs } : { library: 'material', kind: 'copy', version: demoSource().replace(/^v/, ''), build: version };
+  return docs && fs.existsSync(docs) ? { library: 'material', kind: 'package', version, label, docs } : materialCopy(`@mui/material ${version} ships no docs`);
 };
 
 /**
- * Where a run's Material UI and MUI X demos come from: { material, x }, each { kind: 'checkout' | 'package' | 'copy',
- * version, root?, docs? }. A clone is read from source; otherwise Material UI demos come from the docs the build's
- * @mui/material ships, and MUI X demos (no package ships docs) from the CLI's copy.
+ * Where a run's Material UI and MUI X demos come from: { material, x }, each { library, kind: 'checkout' | 'package' |
+ * 'copy', version, … }. A clone is read from source. Otherwise Material UI demos come from the docs the build's
+ * @mui/material ships, and MUI X demos (no package ships docs) from the CLI's copy. With no --build and no installed
+ * @mui/material, Material UI demos come from the copy too.
  */
 export async function demosSources({ flag, cwd = process.cwd() } = {}) {
-  const followsClone = (flag === undefined && !buildSetting(cwd)) || flag === 'checkout';
-  const clone = followsClone ? cloneDocs(cwd) : null;
-  if (flag === 'checkout' && !clone) {
-    throw new Error(`--build checkout: ${path.resolve(cwd)} is not inside a material-ui or mui-x clone with its docs`);
+  const chosen = flag !== undefined ? parseBuild(flag) : buildSetting(cwd);
+  const clone = !chosen || chosen.kind === 'checkout' ? cloneDocs(cwd) : null;
+  if (chosen?.kind === 'checkout' && !clone) {
+    throw new Error(`build checkout: ${path.resolve(cwd)} is not inside a material-ui or mui-x clone with its docs`);
   }
   const x = clone?.repo === 'mui-x' ? { library: 'x', kind: 'checkout', repo: 'mui-x', root: clone.root, version: clone.version } : { library: 'x', kind: 'copy', version: xDemoSource().replace(/^v/, '') };
-  if (clone?.repo === 'material-ui') {
-    return { material: { library: 'material', kind: 'checkout', repo: 'material-ui', root: clone.root, version: clone.version }, x };
-  }
-  if (clone) {
-    const materialDir = materialIn(clone.root);
-    return { material: materialDocs(materialDir, materialDir ? versionAt(path.join(materialDir, 'package.json')) : null), x };
-  }
-  const build = await resolveBuild({ flag, cwd });
-  return { material: materialDocs(build.path, build.version), x };
+  const material = async () => {
+    if (clone?.repo === 'material-ui') {
+      return { library: 'material', kind: 'checkout', repo: 'material-ui', root: clone.root, version: clone.version };
+    }
+    if (chosen?.kind === 'cli') {
+      return materialCopy();
+    }
+    if (chosen && !clone) {
+      const build = await resolveBuild({ flag, cwd });
+      return materialDocs(build.path, build.version, build.label);
+    }
+    const installed = materialIn(clone?.root ?? cwd);
+    return installed ? materialDocs(installed, versionAt(path.join(installed, 'package.json'))) : materialCopy('no @mui/material installed here');
+  };
+  return { material, x };
 }
 
 export const describeSource = (source) =>
   ({
     checkout: `the ${source.repo} clone at ${source.root} (${source.repo === 'mui-x' ? 'MUI X' : '@mui/material'} ${source.version})`,
-    package: `the docs shipped with @mui/material ${source.version}`,
-    copy: `the CLI's copy of the ${source.library === 'x' ? 'MUI X' : 'Material UI'} ${source.version} docs${source.build ? ` (@mui/material ${source.build} ships no docs)` : ''}`,
+    package: `the docs shipped with @mui/material ${source.version}${source.label && source.label !== source.version ? ` (PR build ${source.label})` : ''}`,
+    copy: `the CLI's copy of the ${source.library === 'x' ? 'MUI X' : 'Material UI'} ${source.version} docs${source.note ? ` (${source.note})` : ''}`,
   })[source.kind];
 
 /** One component's docs page from `source`, or null. */

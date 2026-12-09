@@ -30,7 +30,7 @@ export async function renderFeatureMap(program, product, label) {
 }
 
 /** The demo table: one feature (SECTION column) or, with `feature` null, the whole product (FEATURE column). */
-export function renderDemoList(program, { product, label, url, demos, feature }) {
+export function renderDemoList(program, { product, label, url, demos, feature, from }) {
   const productWide = feature == null;
   if (program.opts().json) {
     jsonOut('x-demos', {
@@ -38,6 +38,7 @@ export function renderDemoList(program, { product, label, url, demos, feature })
       ...(productWide ? {} : { feature }),
       page: url,
       demos: demos.map(({ name, plan, section, description, url: demoUrl, feature: f }) => ({ name, plan, section, description, url: demoUrl, ...(f ? { feature: f } : {}) })),
+      ...(from ? { from } : {}),
     });
     return;
   }
@@ -56,13 +57,13 @@ export function renderDemoList(program, { product, label, url, demos, feature })
 }
 
 /** Print one demo's source; `feature` is omitted for a product-wide pool (each demo carries its own). */
-export async function printOneDemo(program, { product, feature, url, demos }, name, options) {
+export async function printOneDemo(program, { product, feature, url, demos, from }, name, options) {
   const demo = demos.find((d) => d.name === name);
   if (!demo) {
     throw new Error(`no demo '${name}' on ${url} — available: ${demos.map((d) => d.name).join(', ')}`);
   }
   const { source, lang } = demoIn(demo, options.js);
-  const base = { product, feature: feature ?? demo.feature, name: demo.name, plan: demo.plan, section: demo.section, url: demo.url, lang };
+  const base = { product, feature: feature ?? demo.feature, name: demo.name, plan: demo.plan, section: demo.section, url: demo.url, lang, ...(from ? { from } : {}) };
   if (options.copy) {
     const { copyToClipboard } = await import('./clipboard.mjs');
     await copyToClipboard(source);

@@ -3,7 +3,7 @@
  * Material UI components. Extracted so `mui component <Name> --list-demos` and
  * `mui demos <Name>` share one implementation.
  */
-import { demosFor, demoIn } from './demos.mjs';
+import { demoPagesIndex, demosFor, demoIn } from './demos.mjs';
 import { jsonOut } from './json.mjs';
 
 /**
@@ -15,7 +15,9 @@ const metaOf = (component, { name, section, description, url }) => ({ ...(compon
 export async function handleCoreDemos(program, component, options, { page: given, from = null, describe = null } = {}) {
   const page = given === undefined ? await demosFor(component) : given;
   if (!page) {
-    console.error(describe ? `no docs page lists ${component.replace(/^Mui/, '')} in ${describe}` : `no docs demos synced for ${component} — run 'pnpm sync-demos' or check the slug map`);
+    const label = component.replace(/^Mui/, '');
+    const copyLimit = from?.kind === 'copy' ? `, which covers ${Object.keys(demoPagesIndex()).length} components — every docs page is read inside a material-ui clone, or with @mui/material 9.5.0 or later installed (or --build 9.6.0)` : '';
+    console.error(describe ? `no docs page lists ${label} in ${describe}${copyLimit}` : `no docs demos synced for ${component} — run 'pnpm sync-demos' or check the slug map`);
     process.exitCode = 1;
     return;
   }

@@ -40,7 +40,19 @@ ${fence('jsx', '<Widget dense />')}
 
 Some demos only have JavaScript.
 
-${fence('jsx', 'export default function JsOnlyWidget() {\n  return null;\n}')}
+${fence('jsx', 'function JsOnlyWidget() {\n  return null;\n}\nexport default JsOnlyWidget;')}
+
+## Responsive
+
+A widget declared first and exported after.
+
+${fence('tsx', 'function ResponsiveWidget() {\n  return null;\n}\nexport default ResponsiveWidget;')}
+
+## Accessibility
+
+A snippet, not a demo:
+
+${fence('jsx', 'export default function MyApp() {\n  return <Widget />;\n}')}
 `;
 
 const project = path.join(root, 'project');
@@ -99,6 +111,7 @@ test('a build that ships its docs gives its own demos, with sections, descriptio
     [
       ['BasicWidget', 'Basic widget', 'A widget shows one thing.'],
       ['JsOnlyWidget', 'Basic widget › Plain JavaScript', 'Some demos only have JavaScript.'],
+      ['ResponsiveWidget', 'Responsive', 'A widget declared first and exported after.'],
     ],
   );
   assert.deepEqual(list.data.from, { kind: 'package', version: '9.9.0', path: path.join(project, 'node_modules/@mui/material/docs/material-ui/react-widget.md') });
@@ -107,7 +120,7 @@ test('a build that ships its docs gives its own demos, with sections, descriptio
 });
 
 test('--js prints a demo the docs wrote in JavaScript, and says so when there is none', () => {
-  assert.match(mui(project, 'demos', 'Widget', 'JsOnlyWidget', '--js').stdout, /export default function JsOnlyWidget/);
+  assert.match(mui(project, 'demos', 'Widget', 'JsOnlyWidget', '--js').stdout, /export default JsOnlyWidget;/);
   const missing = mui(project, 'demos', 'Widget', 'BasicWidget', '--js');
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /BasicWidget has no JavaScript version in the docs shipped with @mui\/material 9\.9\.0/);
@@ -138,4 +151,22 @@ test('composing works on the CLI copy only, and says so', () => {
   const onlyInBuild = mui(project, 'demos', 'Widget', 'BasicWidget,JsOnlyWidget');
   assert.equal(onlyInBuild.status, 1);
   assert.match(onlyInBuild.stderr, /composing uses the CLI's copy of the Material UI 9\.4\.0 docs, which has no demos for Widget/);
+});
+
+test('without an installed @mui/material, demos read the CLI copy instead of failing', () => {
+  const empty = path.join(root, 'empty');
+  fs.mkdirSync(empty, { recursive: true });
+  const material = mui(empty, 'demos', 'Button');
+  assert.equal(material.status, 0, material.stderr);
+  assert.match(material.stderr, /the CLI's copy of the Material UI 9\.4\.0 docs \(no @mui\/material installed here\)/);
+  assert.equal(mui(empty, 'demos', 'DataGrid').status, 0);
+});
+
+test('"mui-cli".build: "checkout" in package.json reads the clone docs like --build checkout', () => {
+  write(path.join(clone, 'package.json'), JSON.stringify({ private: true, 'mui-cli': { build: 'checkout' } }));
+  try {
+    assert.equal(mui(path.join(clone, 'docs'), '--json', 'demos', 'Widget').data.from.kind, 'checkout');
+  } finally {
+    fs.rmSync(path.join(clone, 'package.json'));
+  }
 });
