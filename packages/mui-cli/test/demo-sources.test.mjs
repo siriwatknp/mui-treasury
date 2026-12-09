@@ -16,6 +16,8 @@ const mui = (cwd, ...args) => {
   const r = spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: path.join(root, 'cache') } });
   return { ...r, data: r.stdout.startsWith('{') ? JSON.parse(r.stdout).data : null };
 };
+const copyVersion = JSON.parse(fs.readFileSync(path.resolve(BIN, '../../data/material/demos/index.json'), 'utf8')).demoSource.replace(/^v/, '');
+const copy = `the CLI's copy of the Material UI ${copyVersion.replaceAll('.', '\\.')} docs`;
 const fence = (lang, body) => ['```' + lang, body, '```'].join('\n');
 
 const WIDGET_PAGE = `---
@@ -100,7 +102,7 @@ test('inside a mui-x clone, MUI X demos come from its docs source, with features
   assert.match(mui(xClone, 'demos', 'DataGrid').stderr, /demos from the mui-x clone at .* \(MUI X 9\.99\.0\)/);
   assert.match(mui(xClone, 'demos', 'DataGrid', 'QuickFilterGrid').stdout, /export default function QuickFilterGrid/);
   assert.match(mui(xClone, 'demos', 'DataGrid', 'filtering').stdout, /HeaderFilterGrid/);
-  assert.match(mui(xClone, 'demos', 'Button').stderr, /the CLI's copy of the Material UI 9\.4\.0 docs/);
+  assert.match(mui(xClone, 'demos', 'Button').stderr, new RegExp(copy));
 });
 
 test('a build that ships its docs gives its own demos, with sections, descriptions and the source', () => {
@@ -139,7 +141,7 @@ test('inside a material-ui clone, demos come from its docs source, in either pag
 test('a build without shipped docs, or --build cli, falls back to the CLI copy of the docs', () => {
   const plain = mui(older, '--json', 'demos', 'Button');
   assert.equal(plain.data.from.kind, 'copy');
-  assert.match(mui(older, 'demos', 'Button').stderr, /the CLI's copy of the Material UI 9\.4\.0 docs \(@mui\/material 9\.4\.0 ships no docs\)/);
+  assert.match(mui(older, 'demos', 'Button').stderr, new RegExp(`${copy} \\(@mui/material 9\\.4\\.0 ships no docs\\)`));
   assert.equal(mui(project, '--json', 'demos', 'Button', '--build', 'cli').data.from.kind, 'copy');
   assert.equal(mui(project, '--json', 'demos', 'Widget', '--build', 'cli').status, 1);
 });
@@ -147,10 +149,21 @@ test('a build without shipped docs, or --build cli, falls back to the CLI copy o
 test('composing works on the CLI copy only, and says so', () => {
   const composed = mui(project, 'demos', 'Button', 'BasicButtons,OutlinedButtons');
   assert.equal(composed.status, 0, composed.stderr);
-  assert.match(composed.stderr, /composing uses the CLI's copy of the Material UI 9\.4\.0 docs/);
+  assert.match(composed.stderr, new RegExp(`composing uses ${copy}`));
   const onlyInBuild = mui(project, 'demos', 'Widget', 'BasicWidget,JsOnlyWidget');
   assert.equal(onlyInBuild.status, 1);
-  assert.match(onlyInBuild.stderr, /composing uses the CLI's copy of the Material UI 9\.4\.0 docs, which has no demos for Widget/);
+  assert.match(onlyInBuild.stderr, new RegExp(`composing uses ${copy}, which has no demos for Widget`));
+});
+
+test('a build of the copy version reads the copy for the pages it has, so --js still works', () => {
+  const same = path.join(root, 'same');
+  write(path.join(same, 'package.json'), '{ "private": true }\n');
+  write(path.join(same, 'node_modules/@mui/material/package.json'), JSON.stringify({ name: '@mui/material', version: copyVersion }));
+  write(path.join(same, 'node_modules/@mui/material/docs/material-ui/react-widget.md'), WIDGET_PAGE);
+  const js = mui(same, 'demos', 'Button', 'BasicButtons', '--js');
+  assert.equal(js.status, 0, js.stderr);
+  assert.doesNotMatch(js.stdout, /: React\./);
+  assert.equal(mui(same, '--json', 'demos', 'Widget').data.demos[0].name, 'BasicWidget');
 });
 
 test('without an installed @mui/material, demos read the CLI copy instead of failing', () => {
@@ -158,7 +171,7 @@ test('without an installed @mui/material, demos read the CLI copy instead of fai
   fs.mkdirSync(empty, { recursive: true });
   const material = mui(empty, 'demos', 'Button');
   assert.equal(material.status, 0, material.stderr);
-  assert.match(material.stderr, /the CLI's copy of the Material UI 9\.4\.0 docs \(no @mui\/material installed here\)/);
+  assert.match(material.stderr, new RegExp(`${copy} \\(no @mui/material installed here\\)`));
   assert.equal(mui(empty, 'demos', 'DataGrid').status, 0);
 });
 

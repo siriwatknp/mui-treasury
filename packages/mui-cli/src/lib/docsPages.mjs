@@ -216,6 +216,9 @@ export async function demoPage(source, component) {
     return checkoutPage(source.root, label, copied?.slug);
   }
   if (source.kind === 'package') {
+    if (copied && source.version === demoSource().replace(/^v/, '')) {
+      return copied;
+    }
     return packagePage(source.docs, label, copied && path.basename(new URL(copied.url).pathname));
   }
   return copied;
