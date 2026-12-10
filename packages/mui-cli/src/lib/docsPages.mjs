@@ -208,18 +208,23 @@ export const describeSource = (source) =>
     copy: `the CLI's copy of the ${source.library === 'x' ? 'MUI X' : 'Material UI'} ${source.version} docs${source.note ? ` (${source.note})` : ''}`,
   })[source.kind];
 
-/** One component's docs page from `source`, or null. */
+/**
+ * One component's docs page from `source`, and the source it came from: a release of the copy's version reads the copy
+ * for the pages it has (the same docs, with JavaScript versions). A PR build keeps its own docs, since it reports the
+ * last release's version.
+ */
 export async function demoPage(source, component) {
   const label = component.replace(/^Mui/, '');
   const copied = await demosFor(component);
   if (source.kind === 'checkout') {
-    return checkoutPage(source.root, label, copied?.slug);
+    return { page: checkoutPage(source.root, label, copied?.slug), from: source };
   }
   if (source.kind === 'package') {
-    if (copied && source.version === demoSource().replace(/^v/, '')) {
-      return copied;
+    const release = !source.label || source.label === source.version;
+    if (copied && release && source.version === demoSource().replace(/^v/, '')) {
+      return { page: copied, from: materialCopy() };
     }
-    return packagePage(source.docs, label, copied && path.basename(new URL(copied.url).pathname));
+    return { page: packagePage(source.docs, label, copied && path.basename(new URL(copied.url).pathname)), from: source };
   }
-  return copied;
+  return { page: copied, from: source };
 }

@@ -163,6 +163,8 @@ test('a build of the copy version reads the copy for the pages it has, so --js s
   const js = mui(same, 'demos', 'Button', 'BasicButtons', '--js');
   assert.equal(js.status, 0, js.stderr);
   assert.doesNotMatch(js.stdout, /: React\./);
+  assert.match(js.stderr, new RegExp(copy));
+  assert.equal(mui(same, '--json', 'demos', 'Button').data.from.kind, 'copy');
   assert.equal(mui(same, '--json', 'demos', 'Widget').data.demos[0].name, 'BasicWidget');
 });
 

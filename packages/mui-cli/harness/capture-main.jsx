@@ -1487,7 +1487,7 @@ function gateTouch(cfg) {
     const h = Math.ceil(Math.max(r.bottom, t.bottom) + pad) - y0;
     const aimedAt = (x, y) => {
       const el = document.elementFromPoint(x, y);
-      return el && !el.contains(instance) && coversViewport(el.getBoundingClientRect()) ? document.elementsFromPoint(x, y).find((under) => !coversViewport(under.getBoundingClientRect())) : el;
+      return el && !el.contains(instance) && !instance.contains(el) && coversViewport(el.getBoundingClientRect()) ? document.elementsFromPoint(x, y).find((under) => !coversViewport(under.getBoundingClientRect())) : el;
     };
     // 0 nothing, 1 reaches the target, 2 reaches another control
     const hit = new Uint8Array(w * h);
