@@ -60,6 +60,13 @@ test('--all passes vanilla Material UI for a component and its family', () => {
   assert.equal(status, 0);
 });
 
+test('--all passes a bare ButtonBase: the components built on it bring the focus look, so its own render has none to check', () => {
+  const { status, data } = verify('ButtonBase', '--all', '--shot', path.join(os.tmpdir(), 'mui-verify-test-buttonbase.png'));
+  assert.ok(data.checks > 0, 'the bare render is still checked for touch targets');
+  assert.deepEqual(data.failures, []);
+  assert.equal(status, 0);
+});
+
 test('--all fails a theme that leaves part of the control unclickable and clips the focus ring', () => {
   const { status, data } = verify('Switch', '--all', '--theme', BROKEN, '--shot', path.join(os.tmpdir(), 'mui-verify-test-broken.png'));
   const rules = new Set(data.failures.filter((f) => f.component === 'MuiSwitch').map((f) => f.rule));
