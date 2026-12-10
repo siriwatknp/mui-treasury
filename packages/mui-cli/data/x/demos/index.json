@@ -1,5 +1,5 @@
 {
-  "demoSource": "v9.14.0",
+  "demoSource": "v9.19.0",
   "products": {
     "data-grid": {
       "url": "https://mui.com/x/react-data-grid/",
@@ -42,7 +42,7 @@
         {
           "feature": "clipboard",
           "plan": "premium",
-          "demos": 10
+          "demos": 11
         },
         {
           "feature": "column-definition",
@@ -115,6 +115,11 @@
           "demos": 1
         },
         {
+          "feature": "components/computed-columns-panel",
+          "plan": "premium",
+          "demos": 1
+        },
+        {
           "feature": "components/export",
           "plan": "community,premium",
           "demos": 2
@@ -157,7 +162,7 @@
         {
           "feature": "editing",
           "plan": "community",
-          "demos": 13
+          "demos": 14
         },
         {
           "feature": "events",
@@ -177,7 +182,7 @@
         {
           "feature": "filtering",
           "plan": "community,pro",
-          "demos": 31
+          "demos": 32
         },
         {
           "feature": "filtering-recipes",
@@ -186,13 +191,13 @@
         },
         {
           "feature": "formulas",
-          "plan": "premium",
-          "demos": 6
+          "plan": "community,premium",
+          "demos": 12
         },
         {
           "feature": "layout",
           "plan": "community",
-          "demos": 5
+          "demos": 6
         },
         {
           "feature": "list-view",
@@ -416,8 +421,8 @@
         },
         {
           "feature": "export",
-          "plan": "pro",
-          "demos": 7
+          "plan": "pro,premium",
+          "demos": 8
         },
         {
           "feature": "funnel",
@@ -522,7 +527,7 @@
         {
           "feature": "range-bar",
           "plan": "premium",
-          "demos": 8
+          "demos": 10
         },
         {
           "feature": "references",

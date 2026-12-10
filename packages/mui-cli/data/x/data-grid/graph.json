@@ -1,10 +1,10 @@
 {
   "$source": {
-    "mui": "9.4.0",
-    "x": "9.14.0",
+    "mui": "9.6.0",
+    "x": "9.19.0",
     "tiers": {
-      "@mui/x-data-grid-pro": "9.14.0",
-      "@mui/x-data-grid-premium": "9.14.0"
+      "@mui/x-data-grid-pro": "9.19.0",
+      "@mui/x-data-grid-premium": "9.19.0"
     }
   },
   "components": [
@@ -32,6 +32,9 @@
         "root--disableUserSelection": [
           "&.MuiDataGrid-root--disableUserSelection"
         ],
+        "root--formulaReferencePicking": [
+          "&.MuiDataGrid-root--formulaReferencePicking"
+        ],
         "root--noToolbar": [
           "&.MuiDataGrid-root--noToolbar"
         ],
@@ -46,6 +49,12 @@
         ],
         "cell": [
           "& .MuiDataGrid-cell"
+        ],
+        "cell--computed": [
+          "& .MuiDataGrid-cell--computed"
+        ],
+        "cell--computedError": [
+          "& .MuiDataGrid-cell--computedError"
         ],
         "cell--editable": [
           "& .MuiDataGrid-cell--editable"
@@ -137,6 +146,12 @@
         "columnHeader--alignRight": [
           "& .MuiDataGrid-columnHeader--alignRight"
         ],
+        "columnHeader--computed": [
+          "& .MuiDataGrid-columnHeader--computed"
+        ],
+        "columnHeader--computedInvalid": [
+          "& .MuiDataGrid-columnHeader--computedInvalid"
+        ],
         "columnHeader--dragging": [
           "& .MuiDataGrid-columnHeader--dragging"
         ],
@@ -163,6 +178,9 @@
         ],
         "columnHeader--pinnedRight": [
           "& .MuiDataGrid-columnHeader--pinnedRight"
+        ],
+        "columnHeader--reorderTarget": [
+          "& .MuiDataGrid-columnHeader--reorderTarget"
         ],
         "columnHeader--siblingFocused": [
           "& .MuiDataGrid-columnHeader--siblingFocused"
@@ -298,6 +316,9 @@
         ],
         "row--lastVisible": [
           "& .MuiDataGrid-row--lastVisible"
+        ],
+        "row--reorderTarget": [
+          "& .MuiDataGrid-row--reorderTarget"
         ],
         "rowReorderCell": [
           "& .MuiDataGrid-rowReorderCell"

@@ -20,12 +20,19 @@ let compositions;
 const loadCompositions = () => (compositions ??= JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'material/compositions.json'), 'utf8')));
 const short = (c) => c.replace(/^Mui/, '');
 
-/** Components built on the same small base as `component` (Switch, Checkbox and Radio share SwitchBase). */
-export async function familyOf(component) {
+async function dependentsOf() {
   const { loadGraph } = await import('./seams.mjs');
   const { graph } = loadGraph();
   const basesOf = (c) => [graph[c]?.extends, ...(graph[c]?.composes ?? [])].filter(Boolean);
-  const dependents = (base) => Object.keys(graph).filter((c) => basesOf(c).includes(base));
+  return { basesOf, dependents: (base) => Object.keys(graph).filter((c) => basesOf(c).includes(base)) };
+}
+
+/** A base more components build on than FAMILY_BASE_MAX (ButtonBase): they bring the focus look, so its bare render has none to check. */
+const isWideBase = async (component) => (await dependentsOf()).dependents(component).length > FAMILY_BASE_MAX;
+
+/** Components built on the same small base as `component` (Switch, Checkbox and Radio share SwitchBase). */
+export async function familyOf(component) {
+  const { basesOf, dependents } = await dependentsOf();
   const known = new Set(Object.keys(loadRenders().components));
   const family = new Set();
   for (const base of basesOf(component)) {
@@ -272,7 +279,8 @@ async function checkCase(runCapture, helpers, c, shotDir, { onlyFailing = false 
         }
       }
       // only instances with an enabled control of their own take keyboard focus (a Dialog's focus trap is not one)
-      for (const i of touched.filter((t) => t.status === 'checked').map((t) => t.index).slice(0, RING_INSTANCES)) {
+      const ringed = (await isWideBase(component)) ? [] : touched.filter((t) => t.status === 'checked').map((t) => t.index).slice(0, RING_INSTANCES);
+      for (const i of ringed) {
         await helpers.interact([{ tabTo: `[data-mui-gate="${i}"]` }]);
         const ring = await runCapture({ gate: 'ring', component });
         if (ring.status !== 'checked' || ring.index !== i) {

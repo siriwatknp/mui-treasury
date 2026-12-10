@@ -60,8 +60,8 @@ export const BUILDS = [
   { kind: 'version', args: ['--build', '9.3.0'], material: '9.3.0', loadedFrom: (dir) => dir.startsWith(materialCache) },
   { kind: 'pr', args: ['--build', 'https://pkg.pr.new/mui/material-ui/@mui/material@4a3b079'], material: '10.0.0-alpha.0', menu2Demo: MENU2_DEMO, loadedFrom: (dir) => dir.startsWith(materialCache) },
   { kind: 'project', args: [], material: '9.3.0', cwd: projectDir, loadedFrom: (dir) => dir.startsWith(projectDir) },
-  { ...checkoutRow('checkout-material', 'MUI_CLI_CHECKOUT_MATERIAL', 'a material-ui clone at v9.4.0 with its dependencies installed', (root) => path.join(root, 'packages/mui-material')), recordsFromSource: true },
-  checkoutRow('checkout-x', 'MUI_CLI_CHECKOUT_X', 'a mui-x clone at v9.14.0 with its dependencies installed', (root) =>
+  { ...checkoutRow('checkout-material', 'MUI_CLI_CHECKOUT_MATERIAL', 'a material-ui clone at v9.6.0 with its dependencies installed', (root) => path.join(root, 'packages/mui-material')), recordsFromSource: true },
+  checkoutRow('checkout-x', 'MUI_CLI_CHECKOUT_X', 'a mui-x clone at v9.19.0 with its dependencies installed', (root) =>
     path.dirname(createRequire(path.join(root, 'package.json')).resolve('@mui/material/package.json')),
   ),
 ];

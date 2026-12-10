@@ -1,6 +1,6 @@
 {
   "$source": {
-    "mui": "9.4.0"
+    "mui": "9.6.0"
   },
   "components": [
     "MuiAccordion",
@@ -557,7 +557,8 @@
     "MuiTablePaginationActions": {
       "composes": [
         "MuiIconButton",
-        "MuiSvgIcon"
+        "MuiSvgIcon",
+        "MuiTooltip"
       ]
     },
     "MuiTableSortLabel": {

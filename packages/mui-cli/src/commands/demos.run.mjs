@@ -108,12 +108,12 @@ export async function run(program, name, rest, options) {
     }
     requireDemoToCompose(demo, options, `mui demos ${target.label} <Demo>`);
     const { demoPage, demosSources, describeSource } = await import('../lib/docsPages.mjs');
-    const from = await (await demosSources({ flag: options.build })).material();
+    const { page, from } = await demoPage(await (await demosSources({ flag: options.build })).material(), target.component);
     const describe = describeSource(from);
     if (!program.opts().json) {
       note('📚', `demos from ${describe}`);
     }
-    await handleCoreDemos(program, target.component, { demo, js: options.js, copy: options.copy }, { page: await demoPage(from, target.component), from, describe });
+    await handleCoreDemos(program, target.component, { demo, js: options.js, copy: options.copy }, { page, from, describe });
     return;
   }
   const [second, third, extra] = rest;
