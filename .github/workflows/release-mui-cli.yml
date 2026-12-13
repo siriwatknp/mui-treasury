@@ -1,0 +1,44 @@
+name: Release mui-cli
+
+on:
+  push:
+    tags:
+      - "mui-cli@v*"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: release-mui-cli
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish @siriwatknp/mui-cli to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "pnpm"
+          registry-url: "https://registry.npmjs.org"
+      - run: npm install -g npm@^11.5.1
+      - name: Tag matches the package version
+        run: |
+          version=$(node -p "require('./packages/mui-cli/package.json').version")
+          if [ "$GITHUB_REF_NAME" != "mui-cli@v$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match packages/mui-cli/package.json version $version"
+            exit 1
+          fi
+      - run: pnpm install --filter @siriwatknp/mui-cli...
+      - run: pnpm --filter @siriwatknp/mui-cli test
+      - run: pnpm --filter @siriwatknp/mui-cli vendor
+      - run: pnpm --filter @siriwatknp/mui-cli check-pins
+      - name: Publish with trusted publishing
+        working-directory: packages/mui-cli
+        run: npm publish --ignore-scripts
