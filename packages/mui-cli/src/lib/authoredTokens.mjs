@@ -71,10 +71,10 @@ function rewrite(text, resolve, tokens) {
       const [name, ...rest] = splitTopLevel(inner, ',');
       const fallback = rest.join(',');
       const own = resolve(name);
-      if (own) {
+      if (own && !own.unset) {
         own.tokens.forEach((token) => tokens.add(token));
         out += grouped(own.text);
-      } else if (name.startsWith('--_')) {
+      } else if (own?.unset || name.startsWith('--_')) {
         out += fallback ? grouped(rewrite(fallback, resolve, tokens).trim()) : name;
       } else {
         tokens.add(tokenName(name));
@@ -94,7 +94,8 @@ function rewrite(text, resolve, tokens) {
  * An authored value as token names: `calc(var(--density-touchTarget, 32px) + var(--density-spacing-xxSmall))` →
  * `{ text: 'touchTarget + xxSmall', tokens: ['touchTarget', 'xxSmall'] }`. Fallbacks and `calc()` go; units like `lh`
  * and plain numbers stay. A variable for which `resolve(name)` returns `{ text, tokens }` is replaced by that expression;
- * otherwise a private variable (`--_restY`) falls back to its fallback, and any other variable is a token.
+ * one it reports `{ unset: true }`, and a private variable (`--_restY`) it returns null for, gives way to its fallback;
+ * any other variable is a token.
  */
 export function tokenText(value, resolve = () => null) {
   const tokens = new Set();
@@ -149,8 +150,9 @@ const usesVariable = (value) => value !== undefined && value.includes('var(');
 /**
  * What the CSS says for one claim, as token text: a string for size, gap's axis and icon; per side for padding and
  * margin. Only a value that names a token gets text. `styles` = { levels: [own, parent, …, root] winning-declaration
- * Maps, computed: { prop: px } }. A variable set on the root element, or nowhere, is a token; one the component sets on
- * itself or a parent, and every private one, is replaced by its own expression.
+ * Maps, computed: { prop: px } }. A variable set on the root element is a token; one the component sets on itself or a
+ * parent, and every private one, is replaced by its own expression; one set nowhere gives way to its fallback, as in the
+ * browser.
  */
 export function claimText(claim, styles) {
   if (!styles) {
@@ -161,8 +163,11 @@ export function claimText(claim, styles) {
   const textAt = (value, level, seen = new Set()) =>
     tokenText(value, (name) => {
       const at = levels.findIndex((declared, i) => i >= level && declared.has(name));
-      const isToken = !name.startsWith('--_') && (at === -1 || at === root);
-      return seen.has(name) || at === -1 || isToken ? null : textAt(levels[at].get(name), at, new Set([...seen, name]));
+      if (at === -1) {
+        return { unset: true };
+      }
+      const isToken = !name.startsWith('--_') && at === root;
+      return seen.has(name) || isToken ? null : textAt(levels[at].get(name), at, new Set([...seen, name]));
     });
   const named = (value, level) => {
     if (!usesVariable(value)) {

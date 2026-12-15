@@ -51,8 +51,16 @@ test('claimText: a variable set on the root is a token; one the component sets i
   assert.deepEqual(claimText({ aspect: 'padding', axis: 'inline' }, styles), { left: 'touchTarget / 4' });
 });
 
+test('claimText: a variable set nowhere gives way to its fallback, as in the browser', () => {
+  const own = new Map([['min-height', 'var(--Button-height, calc(5 * var(--mui-spacing)))'], ['height', 'var(--Button-height)']]);
+  const root = new Map([['--mui-spacing', '8px']]);
+  const computed = { 'min-height': '40px', height: '40px', 'box-sizing': 'border-box' };
+  assert.equal(claimText({ aspect: 'size', axis: 'block' }, { levels: [own, root], computed }), '5 * spacing');
+  assert.equal(claimText({ aspect: 'size', axis: 'block' }, { levels: [own, root], computed: { ...computed, 'min-height': '0px' } }), undefined, 'no fallback, no token');
+});
+
 test('claimText: size names the CSS only when it is the measured box', () => {
-  const levels = [new Map([['height', 'var(--density-touchTarget)'], ['min-height', 'var(--density-spacing-large)']])];
+  const levels = [new Map([['height', 'var(--density-touchTarget)'], ['min-height', 'var(--density-spacing-large)']]), new Map([['--density-touchTarget', '32px'], ['--density-spacing-large', '24px']])];
   const box = { 'padding-top': '4px', 'padding-bottom': '4px', 'min-height': '24px', height: '32px' };
   assert.equal(claimText({ aspect: 'size', axis: 'block' }, { levels, computed: { ...box, 'box-sizing': 'border-box' } }), 'touchTarget');
   assert.equal(claimText({ aspect: 'size', axis: 'block' }, { levels, computed: { ...box, 'box-sizing': 'content-box' } }), undefined, 'padding adds to a content-box height');
@@ -60,6 +68,6 @@ test('claimText: size names the CSS only when it is the measured box', () => {
 });
 
 test('claimText: an icon of 1em reads the font-size it inherits', () => {
-  const levels = [new Map([['height', '1em'], ['font-size', 'inherit']]), new Map(), new Map([['font-size', 'var(--density-iconSize, 20px)']])];
+  const levels = [new Map([['height', '1em'], ['font-size', 'inherit']]), new Map(), new Map([['font-size', 'var(--density-iconSize, 20px)']]), new Map([['--density-iconSize', '20px']])];
   assert.equal(claimText({ aspect: 'icon' }, { levels, computed: {} }), 'iconSize');
 });
