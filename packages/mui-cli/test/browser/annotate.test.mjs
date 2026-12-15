@@ -40,11 +40,15 @@ test('margin is drawn by default when the component styles a margin, and on requ
   assert.deepEqual(margins(annotate('DialogTitle', '--props', 'gutterBottom=true').data), ['y=7px'], 'a margin the component inherits from Typography counts');
 });
 
-test('--tokens labels a density-themed IconButton with the tokens its CSS uses; off, px only', () => {
-  const theme = path.resolve(BIN, '../../test/fixtures/density.theme.ts');
-  const labels = (...args) => Object.fromEntries(annotate('IconButton', '--theme', theme, '--aspects', 'height,padding', ...args).data.items.map((i) => [`${i.kind === 'band' ? i.tone : 'size'}-${i.measures}`, i.label]));
-  assert.deepEqual(labels(), { 'size-y': '32px', 'padding-y': '4px', 'padding-x': '4px' });
-  assert.deepEqual(labels('--tokens'), { 'size-y': 'touchTarget (32px)', 'padding-y': '(touchTarget - 24px) / 2 (4px)', 'padding-x': 'xxSmall (4px)' });
+test('labels name the theme tokens the CSS uses; values without one, and variables a component sets itself, stay px', () => {
+  const fixture = (name) => path.resolve(BIN, `../../test/fixtures/${name}`);
+  const labelsOf = (data) => Object.fromEntries(data.items.map((i) => [`${i.kind === 'band' ? i.tone : i.icon ? 'icon' : 'size'}-${i.measures}`, i.label]));
+  const labels = (...args) => labelsOf(annotate(...args).data);
+  const density = annotate('IconButton', '--theme', fixture('density.theme.ts'));
+  assert.deepEqual(labelsOf(density.data), { 'size-y': 'touchTarget (32px)', 'padding-y': '(touchTarget - 24px) / 2 (4px)', 'padding-x': 'xxSmall (4px)', 'icon-y': '24px' });
+  assert.deepEqual(density.data.collisions, { labelOverLabel: [], labelOverComponent: [] }, 'a long label on a side pushes the next one past it');
+  assert.equal(labels('Toolbar', '--aspects', 'padding', '--theme', fixture('cssVariables.theme.ts'))['padding-x'], '3 * spacing (24px)');
+  assert.equal(labels('DataGrid', '--slot', 'cell', '--aspects', 'height')['size-y'], '52px', 'the grid sets --height on the cell itself');
 });
 
 test('--strict exits 1 when routes force labels onto each other', () => {

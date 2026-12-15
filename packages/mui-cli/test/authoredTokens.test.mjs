@@ -2,21 +2,22 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { claimText, tokenText, winningDeclarations } from '../src/lib/authoredTokens.mjs';
 
+const text = (value, resolve) => tokenText(value, resolve).text;
+
 test('tokenText: token names, fallbacks and calc() dropped, units and numbers kept', () => {
-  assert.equal(tokenText('calc(var(--density-touchTarget, 32px) + var(--density-spacing-xxSmall))'), 'touchTarget + xxSmall');
-  assert.equal(tokenText('var(--density-spacing-xSmall, 8px)'), 'xSmall');
-  assert.equal(tokenText('var(--density-iconSize, calc(1em + 2px))'), 'iconSize');
-  assert.equal(tokenText('calc((var(--density-touchTarget) - 1lh) / 2)'), '(touchTarget - 1lh) / 2');
-  assert.equal(tokenText('calc(2 * var(--mui-spacing, 8px))'), '2 * spacing');
-  assert.equal(tokenText('max(var(--density-spacing-xSmall), 4px)'), 'max(xSmall, 4px)');
-  assert.equal(tokenText('8px'), '8px');
+  assert.deepEqual(tokenText('calc(var(--density-touchTarget, 32px) + var(--density-spacing-xxSmall))'), { text: 'touchTarget + xxSmall', tokens: ['touchTarget', 'xxSmall'] });
+  assert.equal(text('var(--density-iconSize, calc(1em + 2px))'), 'iconSize');
+  assert.equal(text('calc((var(--density-touchTarget) - 1lh) / 2)'), '(touchTarget - 1lh) / 2');
+  assert.equal(text('calc(2 * var(--mui-spacing, 8px))'), '2 * spacing');
+  assert.equal(text('max(var(--density-spacing-xSmall), 4px)'), 'max(xSmall, 4px)');
+  assert.deepEqual(tokenText('8px'), { text: '8px', tokens: [] });
 });
 
-test('tokenText: a private variable becomes its own expression, grouped inside a larger one; unset, its fallback', () => {
-  const restY = (name) => (name === '--_restY' ? '(touchTarget - 1lh) / 2' : null);
-  assert.equal(tokenText('var(--_restY)', restY), '(touchTarget - 1lh) / 2');
-  assert.equal(tokenText('calc(var(--_restY) + var(--density-spacing-xxSmall))', restY), '((touchTarget - 1lh) / 2) + xxSmall');
-  assert.equal(tokenText('var(--_unset, var(--density-spacing-small))', restY), 'small');
+test('tokenText: a resolved variable becomes its own expression, grouped inside a larger one; an unset private one, its fallback', () => {
+  const restY = (name) => (name === '--_restY' ? { text: '(touchTarget - 1lh) / 2', tokens: ['touchTarget'] } : null);
+  assert.equal(text('var(--_restY)', restY), '(touchTarget - 1lh) / 2');
+  assert.deepEqual(tokenText('calc(var(--_restY) + var(--density-spacing-xxSmall))', restY), { text: '((touchTarget - 1lh) / 2) + xxSmall', tokens: ['touchTarget', 'xxSmall'] });
+  assert.equal(text('var(--_unset, var(--density-spacing-small))', restY), 'small');
 });
 
 test('winningDeclarations: later wins, !important holds, var() shorthands split per side', () => {
@@ -38,12 +39,16 @@ test('winningDeclarations: later wins, !important holds, var() shorthands split 
   });
 });
 
-test('claimText: per-side padding with a private variable set on an ancestor', () => {
+test('claimText: a variable set on the root is a token; one the component sets is replaced by its value; plain values get no text', () => {
   const levels = [
-    new Map([['padding-top', 'var(--_restY)'], ['padding-bottom', 'var(--_restY)'], ['padding-left', '8px'], ['padding-right', 'auto']]),
-    new Map([['--_restY', 'calc((var(--density-touchTarget) - 1lh) / 2)']]),
+    new Map([['height', 'var(--height)'], ['padding-top', 'calc(2 * var(--mui-spacing))'], ['padding-bottom', '8px'], ['padding-left', 'var(--_restX)']]),
+    new Map([['--height', '52px'], ['--_restX', 'calc(var(--density-touchTarget) / 4)']]),
+    new Map([['--mui-spacing', '8px'], ['--density-touchTarget', '32px']]),
   ];
-  assert.deepEqual(claimText({ aspect: 'padding', axis: 'block' }, { levels, computed: {} }), { top: '(touchTarget - 1lh) / 2', bottom: '(touchTarget - 1lh) / 2', left: '8px' });
+  const styles = { levels, computed: { 'box-sizing': 'border-box' } };
+  assert.equal(claimText({ aspect: 'size', axis: 'block' }, styles), undefined, '--height is the component\'s own: 52px names no token');
+  assert.deepEqual(claimText({ aspect: 'padding', axis: 'block' }, styles), { top: '2 * spacing' });
+  assert.deepEqual(claimText({ aspect: 'padding', axis: 'inline' }, styles), { left: 'touchTarget / 4' });
 });
 
 test('claimText: size names the CSS only when it is the measured box', () => {

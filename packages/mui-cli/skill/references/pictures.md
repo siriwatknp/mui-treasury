@@ -20,7 +20,7 @@ mui annotate DataGrid --slot cell --aspects padding,height --theme ./src/theme.t
 
 If `annotate` reports a label collision, pin that label with `--routes <file>` (JSON keyed by aspect, e.g. `{"padding-block": {"gutter": "right", "shift": 20}}`) and re-run.
 
-`--tokens` labels each value with the theme tokens its CSS uses, followed by the measured px: `touchTarget + xxSmall (36px)`. It reads the CSS rule that wins on each part, drops `var()` fallbacks and `calc()`, and replaces a private variable such as `--_restY` with its own expression. A plain px value keeps its px label. Token labels are longer, so they collide more often; move one with `--routes`.
+Each label names the theme tokens its CSS uses, followed by the measured px: `touchTarget + xxSmall (36px)`, or `2 * spacing (16px)` under `cssVariables: true`. `annotate` reads the CSS rule that wins on each part and drops `var()` fallbacks and `calc()`. A variable set on `:root`, or set nowhere, counts as a token. A variable the component sets on itself or a parent, and a private one such as `--_restY`, is replaced by its own expression. A value that names no token keeps its px label.
 
 Working in a material-ui or mui-x clone (any branch, a checked-out PR too): run `mui` inside it and it renders the clone's source, no flag needed; nothing is written into the clone.
 

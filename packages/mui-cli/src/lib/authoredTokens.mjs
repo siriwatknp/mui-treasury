@@ -55,7 +55,7 @@ export function tokenName(variable) {
   return spacing ? spacing[1] : variable.replace(/^--/, '').split('-').pop();
 }
 
-function rewrite(text, resolvePrivate) {
+function rewrite(text, resolve, tokens) {
   let out = '';
   for (let i = 0; i < text.length; ) {
     const fn = /^([a-zA-Z-]*)\(/.exec(text.slice(i));
@@ -70,16 +70,20 @@ function rewrite(text, resolvePrivate) {
     if (fn[1] === 'var') {
       const [name, ...rest] = splitTopLevel(inner, ',');
       const fallback = rest.join(',');
-      if (name.startsWith('--_')) {
-        const own = resolvePrivate(name);
-        out += own !== null ? grouped(own) : fallback ? grouped(rewrite(fallback, resolvePrivate).trim()) : name;
+      const own = resolve(name);
+      if (own) {
+        own.tokens.forEach((token) => tokens.add(token));
+        out += grouped(own.text);
+      } else if (name.startsWith('--_')) {
+        out += fallback ? grouped(rewrite(fallback, resolve, tokens).trim()) : name;
       } else {
+        tokens.add(tokenName(name));
         out += tokenName(name);
       }
     } else if (fn[1] === 'calc' || fn[1] === '') {
-      out += grouped(rewrite(inner, resolvePrivate).trim());
+      out += grouped(rewrite(inner, resolve, tokens).trim());
     } else {
-      out += `${fn[1]}(${rewrite(inner, resolvePrivate)})`;
+      out += `${fn[1]}(${rewrite(inner, resolve, tokens)})`;
     }
     i = close + 1;
   }
@@ -88,11 +92,13 @@ function rewrite(text, resolvePrivate) {
 
 /**
  * An authored value as token names: `calc(var(--density-touchTarget, 32px) + var(--density-spacing-xxSmall))` →
- * `touchTarget + xxSmall`. Fallbacks and `calc()` go; units like `lh` and plain numbers stay. A private variable
- * (`--_restY`) is replaced by what `resolvePrivate(name)` returns, already rewritten, or by its fallback when that is null.
+ * `{ text: 'touchTarget + xxSmall', tokens: ['touchTarget', 'xxSmall'] }`. Fallbacks and `calc()` go; units like `lh`
+ * and plain numbers stay. A variable for which `resolve(name)` returns `{ text, tokens }` is replaced by that expression;
+ * otherwise a private variable (`--_restY`) falls back to its fallback, and any other variable is a token.
  */
-export function tokenText(value, resolvePrivate = () => null) {
-  return unwrapped(rewrite(value, resolvePrivate));
+export function tokenText(value, resolve = () => null) {
+  const tokens = new Set();
+  return { text: unwrapped(rewrite(value, resolve, tokens)), tokens: [...tokens] };
 }
 
 function expand(name, value) {
@@ -138,29 +144,38 @@ export function winningDeclarations(declarations) {
   return new Map([...won].map(([prop, { value }]) => [prop, value]));
 }
 
-const worthNaming = (value) => value !== undefined && /\d|var\(/.test(value);
+const usesVariable = (value) => value !== undefined && value.includes('var(');
 
 /**
  * What the CSS says for one claim, as token text: a string for size, gap's axis and icon; per side for padding and
- * margin. `styles` = { levels: [own, parent, …] winning-declaration Maps, computed: { prop: px } }.
+ * margin. Only a value that names a token gets text. `styles` = { levels: [own, parent, …, root] winning-declaration
+ * Maps, computed: { prop: px } }. A variable set on the root element, or nowhere, is a token; one the component sets on
+ * itself or a parent, and every private one, is replaced by its own expression.
  */
 export function claimText(claim, styles) {
   if (!styles) {
     return undefined;
   }
   const { levels, computed } = styles;
+  const root = levels.length - 1;
   const textAt = (value, level, seen = new Set()) =>
     tokenText(value, (name) => {
-      if (seen.has(name)) {
-        return null;
-      }
       const at = levels.findIndex((declared, i) => i >= level && declared.has(name));
-      return at === -1 ? null : textAt(levels[at].get(name), at, new Set([...seen, name]));
+      const isToken = !name.startsWith('--_') && (at === -1 || at === root);
+      return seen.has(name) || at === -1 || isToken ? null : textAt(levels[at].get(name), at, new Set([...seen, name]));
     });
-  const own = (prop) => (worthNaming(levels[0].get(prop)) ? textAt(levels[0].get(prop), 0) : undefined);
+  const named = (value, level) => {
+    if (!usesVariable(value)) {
+      return undefined;
+    }
+    const { text, tokens } = textAt(value, level);
+    return tokens.length ? text : undefined;
+  };
+  const own = (prop) => named(levels[0].get(prop), 0);
 
   if (claim.aspect === 'padding' || claim.aspect === 'margin') {
-    const sides = Object.fromEntries(SIDES.map((side) => [side, own(`${claim.aspect}-${side}`)]).filter(([, text]) => text !== undefined));
+    const measured = claim.side ? [claim.side] : claim.axis === 'inline' ? ['left', 'right'] : claim.axis === 'block' ? ['top', 'bottom'] : SIDES;
+    const sides = Object.fromEntries(measured.map((side) => [side, own(`${claim.aspect}-${side}`)]).filter(([, text]) => text !== undefined));
     return Object.keys(sides).length ? sides : undefined;
   }
   if (claim.aspect === 'gap') {
@@ -169,11 +184,11 @@ export function claimText(claim, styles) {
   }
   if (claim.aspect === 'icon') {
     const height = levels[0].get('height');
-    if (worthNaming(height) && height !== '1em') {
-      return textAt(height, 0);
+    if (height !== undefined && height !== '1em') {
+      return named(height, 0);
     }
     const at = levels.findIndex((declared) => declared.has('font-size') && declared.get('font-size') !== 'inherit');
-    return at !== -1 && worthNaming(levels[at].get('font-size')) ? textAt(levels[at].get('font-size'), at) : undefined;
+    return at === -1 ? undefined : named(levels[at].get('font-size'), at);
   }
   if (claim.aspect === 'size') {
     const dimension = claim.axis === 'inline' ? 'width' : 'height';
@@ -183,8 +198,8 @@ export function claimText(claim, styles) {
       return undefined;
     }
     const minimum = levels[0].get(`min-${dimension}`);
-    if (worthNaming(minimum) && computed[`min-${dimension}`] === computed[dimension]) {
-      return textAt(minimum, 0);
+    if (minimum !== undefined && computed[`min-${dimension}`] === computed[dimension]) {
+      return named(minimum, 0);
     }
     return own(dimension);
   }

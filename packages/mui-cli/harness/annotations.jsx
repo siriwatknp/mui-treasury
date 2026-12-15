@@ -26,9 +26,11 @@ const BEAM_GAP = 10;
 const INK = { padding: '#4f7a35', margin: '#a8641c', gap: '#6c3fb0' };
 const INK_DARK = { padding: '#a9d18a', margin: '#f0b47a', gap: '#c9adf0' };
 
+const LABEL_FONT = '13px -apple-system, Roboto, Helvetica, Arial, sans-serif';
+
 // One fixed look, independent of the theme under test — annotations must read the same on any palette.
 const ANNOTATION_CSS = `
-.mui-annotations { font-size: 13px; font-family: -apple-system, Roboto, Helvetica, Arial, sans-serif; color: #52514e; }
+.mui-annotations { font: ${LABEL_FONT}; color: #52514e; }
 .mui-annotations.scheme-dark { color: #c3c2b7; }
 .mui-annotations text { fill: currentColor; stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }
 .mui-annotations.scheme-dark text { stroke: #1a1a19; }
@@ -166,11 +168,41 @@ function useStageEffect(stageRef, selectors, read, deps) {
 // it by RUNG. REACH doubles as the fixed lead-in between a line and its label.
 const EDGE = 22;
 
+const LABEL_LEAD = 14;
+const LABEL_CLEARANCE = 12;
+let textMeasure = null;
+
+function labelWidth(label) {
+  textMeasure ??= document.createElement('canvas').getContext('2d');
+  textMeasure.font = LABEL_FONT;
+  return textMeasure.measureText(label).width;
+}
+
+function withReach(items) {
+  const widest = new Map();
+  items.forEach((item) => {
+    if (sideways(item.route.gutter)) {
+      const key = `${item.route.gutter}:${item.route.out ?? 0}`;
+      widest.set(key, Math.max(widest.get(key) ?? 0, labelWidth(item.label)));
+    }
+  });
+  return items.map((item) => {
+    if (!sideways(item.route.gutter)) {
+      return item;
+    }
+    let reach = EDGE;
+    for (let rung = 0; rung < (item.route.out ?? 0); rung += 1) {
+      reach += Math.max(RUNG, LABEL_LEAD + (widest.get(`${item.route.gutter}:${rung}`) ?? 0) + LABEL_CLEARANCE);
+    }
+    return { ...item, route: { ...item.route, reach } };
+  });
+}
+
 const away = (g) => (g === 'top' || g === 'left' ? -1 : 1);
 const sideways = (g) => g === 'left' || g === 'right';
 
-function railOf(bounds, g, out) {
-  const d = EDGE + out * RUNG;
+function railOf(bounds, g, route) {
+  const d = route.reach ?? EDGE + (route.out ?? 0) * RUNG;
   if (g === 'top') {
     return bounds.y - d;
   }
@@ -199,7 +231,7 @@ function LabelText({ gutter, rail, anchor, label }) {
   }
   return (
     <text
-      x={rail + a * 14}
+      x={rail + a * LABEL_LEAD}
       y={anchor}
       textAnchor={gutter === 'left' ? 'end' : 'start'}
       dominantBaseline="middle"
@@ -288,7 +320,7 @@ function LadderEnding({ gutter, rail, natural, shift = 0, covered, label }) {
 function BandView({ item, bounds, hatchId }) {
   const { bands, measures, route, label, tone } = item;
   const g = route.gutter;
-  const rail = railOf(bounds, g, route.out ?? 0);
+  const rail = railOf(bounds, g, route);
   // A stem leaves a band along the strip's own run, so it can only reach the
   // gutter pair perpendicular to the measured axis. Anywhere else the ladder
   // crosses the strip instead — a spine, ticked where it meets each band.
@@ -504,7 +536,7 @@ function BoundView({ item, bounds }) {
   if (outline) {
     // Pointer: the dashed box already brackets the extent; the line just
     // points at it from the gutter, leaving the edge midpoint facing it.
-    const rail = railOf(bounds, g, route.out ?? 0);
+    const rail = railOf(bounds, g, route);
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
     const from = sideways(g)
@@ -565,7 +597,7 @@ function BoundView({ item, bounds }) {
     boundsEdge = g === 'top' ? bounds.y : bounds.y + bounds.height;
   }
   const snug = (route.out ?? 0) === 0 && Math.abs(edge - boundsEdge) < 1;
-  const bar = snug ? edge + a * BEAM_GAP : railOf(bounds, g, route.out ?? 0);
+  const bar = snug ? edge + a * BEAM_GAP : railOf(bounds, g, route);
   const pt = (span, off) =>
     vertical ? { x: bar + off, y: span } : { x: span, y: bar + off };
   return (
@@ -652,7 +684,7 @@ function BoundView({ item, bounds }) {
 
 function Annotate({ items, bounds, scheme = 'light' }) {
   const hatchId = React.useId();
-  const rendered = items.map((item, index) =>
+  const rendered = withReach(items).map((item, index) =>
     item.kind === 'band' ? (
       <BandView key={index} item={item} bounds={bounds} hatchId={hatchId} />
     ) : (

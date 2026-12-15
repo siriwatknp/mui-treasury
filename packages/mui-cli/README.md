@@ -3,7 +3,7 @@
 A command-line tool, with an agent skill, for Material UI and MUI X:
 
 - **`mui demos`** gives an agent the real usage code from the docs: one demo, or several composed into one runnable file.
-- **`mui annotate`** renders a component in headless Chrome and draws its measured height, padding, margin, gap and icon on a PNG. It also renders a Material UI PR build, or the source of a material-ui or mui-x clone, so a change can be reviewed before it ships.
+- **`mui annotate`** renders a component in headless Chrome and draws its measured height, padding, margin, gap and icon on a PNG. A label names the theme token the CSS uses when there is one, such as `touchTarget (32px)`. It also renders a Material UI PR build, or the source of a material-ui or mui-x clone, so a change can be reviewed before it ships.
 
 Early version (0.x): the commands and their output can still change.
 
