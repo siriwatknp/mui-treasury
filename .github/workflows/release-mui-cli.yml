@@ -3,7 +3,7 @@ name: Release mui-cli
 on:
   push:
     tags:
-      - "mui-cli@v*"
+      - 'mui-cli@v*'
 
 permissions:
   contents: read
@@ -25,8 +25,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: "pnpm"
-          registry-url: "https://registry.npmjs.org"
+          cache: 'pnpm'
+          registry-url: 'https://registry.npmjs.org'
       - run: npm install -g npm@^11.5.1
       - name: Tag matches the package version
         run: |
