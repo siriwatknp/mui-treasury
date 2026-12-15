@@ -1840,7 +1840,8 @@ window.__runCapture = async function runCapture(cfg) {
     return measureSeams(held);
   }
   if (cfg.redraw) {
-    return drawAnnotations(window.__lastDrawn.held, window.__lastDrawn.cfg);
+    const last = window.__lastDrawn;
+    return drawAnnotations(last.held, cfg.annotate ? { ...last.cfg, annotate: cfg.annotate } : last.cfg);
   }
   if (cfg.resume) {
     const held = window.__heldTarget;

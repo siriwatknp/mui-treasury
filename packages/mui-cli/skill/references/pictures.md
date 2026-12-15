@@ -20,6 +20,8 @@ mui annotate DataGrid --slot cell --aspects padding,height --theme ./src/theme.t
 
 If `annotate` reports a label collision, pin that label with `--routes <file>` (JSON keyed by aspect, e.g. `{"padding-block": {"gutter": "right", "shift": 20}}`) and re-run.
 
+`--tokens` labels each value with the theme tokens its CSS uses, followed by the measured px: `touchTarget + xxSmall (36px)`. It reads the CSS rule that wins on each part, drops `var()` fallbacks and `calc()`, and replaces a private variable such as `--_restY` with its own expression. A plain px value keeps its px label. Token labels are longer, so they collide more often; move one with `--routes`.
+
 Working in a material-ui or mui-x clone (any branch, a checked-out PR too): run `mui` inside it and it renders the clone's source, no flag needed; nothing is written into the clone.
 
 Testing a Material UI PR or another release: `--build` renders with that build instead of the project's, e.g. `mui annotate Button --build https://pkg.pr.new/mui/material-ui/@mui/material@<commit>` (pinned link) or `--build 9.3.0`. Run it once per version and compare the PNGs, which are named `…@<version>.png`. Every run prints its build, and `--json` carries it as `build` (kind, version, folder), so check it to confirm which build rendered. The first use installs the build (~5s); after that it's cached.

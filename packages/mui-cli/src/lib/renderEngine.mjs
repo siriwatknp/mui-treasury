@@ -223,6 +223,33 @@ export function helpersFor(page) {
       }
       return outPath;
     },
+    /** Per selector (its first match), the declarations that apply, as written, in cascade order: its own, then each ancestor's; plus a few computed values. */
+    authoredStyles: async (selectors) => {
+      const client = await cdpOf(page);
+      await client.send('DOM.enable');
+      await client.send('CSS.enable');
+      const { root } = await client.send('DOM.getDocument', { depth: 0 });
+      const asWritten = ({ cssProperties }) => (cssProperties.some((p) => p.text !== undefined) ? cssProperties.filter((p) => p.text !== undefined) : cssProperties);
+      const declarationsOf = ({ matchedCSSRules = [], inlineStyle }) =>
+        [...matchedCSSRules.map((match) => match.rule.style), ...(inlineStyle ? [inlineStyle] : [])].flatMap(asWritten).map(({ name, value, important }) => ({ name, value, important: Boolean(important) }));
+      const computedNames = ['box-sizing', 'height', 'width', 'min-height', 'min-width', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width'];
+      const out = [];
+      for (const selector of selectors) {
+        const { nodeId } = await client.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+        if (!nodeId) {
+          out.push(null);
+          continue;
+        }
+        const matched = await client.send('CSS.getMatchedStylesForNode', { nodeId });
+        const { computedStyle } = await client.send('CSS.getComputedStyleForNode', { nodeId });
+        out.push({
+          own: declarationsOf(matched),
+          inherited: (matched.inherited ?? []).map(declarationsOf),
+          computed: Object.fromEntries(computedStyle.filter(({ name }) => computedNames.includes(name)).map(({ name, value }) => [name, value])),
+        });
+      }
+      return out;
+    },
     forcePseudo: async (selector, pseudoClasses) => {
       const client = await cdpOf(page);
       await client.send('DOM.enable');

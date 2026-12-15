@@ -717,6 +717,14 @@ function labelFor(value, token) {
   return token && token !== measured ? `${token} (${measured})` : measured;
 }
 
+function sideText(claim, sides, single) {
+  if (claim.text && typeof claim.text === 'object') {
+    const texts = new Set(sides.map((side) => claim.text[side]));
+    return texts.size === 1 ? [...texts][0] : undefined;
+  }
+  return single ? (claim.text ?? claim.token) : undefined;
+}
+
 /**
  * Turn claims into draw items by measuring the DOM. Pure per claim: no item's
  * geometry depends on another claim's.
@@ -835,10 +843,7 @@ export function resolveClaims(stage, demo, claims) {
             measures: lead === 'left' || lead === 'right' ? 'x' : 'y',
             // one label for the whole ring — only honest when every live band
             // agrees on the value
-            label: labelFor(
-              edges[lead],
-              values.size === 1 ? (claim.text ?? claim.token) : undefined,
-            ),
+            label: labelFor(edges[lead], sideText(claim, liveSides, values.size === 1)),
             bands: [bandOf(lead)],
             ring: { outer, inner: isPad ? contentBox : box },
             route: routed(claim.route, gutter),
@@ -868,10 +873,7 @@ export function resolveClaims(stage, demo, claims) {
             kind: 'band',
             tone: isPad ? 'padding' : 'margin',
             measures: axis === 'inline' ? 'x' : 'y',
-            label: labelFor(
-              signed,
-              byValue.size === 1 ? (claim.text ?? claim.token) : undefined,
-            ),
+            label: labelFor(signed, sideText(claim, group, byValue.size === 1)),
             bands: group.map(bandOf),
             route: routed(claim.route, nearestOf(box, gutterPair)),
           });
@@ -895,6 +897,7 @@ export function resolveClaims(stage, demo, claims) {
           ? second.top >= first.bottom - 0.5
           : row > 0.5 && column <= 0.5;
         let size = stacked ? row : column;
+        const declared = size > 0.5;
         if (size <= 0.5 && second) {
           // No flex gap declared — the space is margin-made. The distance
           // between the children is still the story the annotation tells.
@@ -925,7 +928,12 @@ export function resolveClaims(stage, demo, claims) {
           kind: 'band',
           tone: 'gap',
           measures: stacked ? 'y' : 'x',
-          label: labelFor(size, claim.text ?? claim.token),
+          label: labelFor(
+            size,
+            claim.text && typeof claim.text === 'object'
+              ? declared ? claim.text[stacked ? 'row' : 'column'] : undefined
+              : (claim.text ?? claim.token),
+          ),
           bands: [band],
           route: routed(
             claim.route,

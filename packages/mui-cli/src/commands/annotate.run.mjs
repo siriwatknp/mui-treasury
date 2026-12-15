@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PASCAL_HINT, resolveName, xProductLabel, xProductName } from '../lib/aliases.mjs';
+import { claimText, winningDeclarations } from '../lib/authoredTokens.mjs';
 import { jsonOut } from '../lib/json.mjs';
 import { parsePropsKey } from '../lib/match.mjs';
 
@@ -30,14 +31,35 @@ export function claimsFor(selector, aspects, routes = {}) {
   return aspects.flatMap((a) => all[a]).map(({ key, ...claim }) => (pin(key) ? { ...claim, route: pin(key), pinned: true } : claim));
 }
 
+async function withTokens(helpers, claims) {
+  const selectors = claims.map((claim, i) => (claim.aspect === 'icon' ? `:is(svg[data-annotate-${i}], [data-annotate-${i}] svg)` : `[data-annotate-${i}]`));
+  const styles = await helpers.authoredStyles(selectors);
+  return claims.map((claim, i) => {
+    const found = styles[i] && { levels: [styles[i].own, ...styles[i].inherited].map(winningDeclarations), computed: styles[i].computed };
+    const text = claimText(claim, found);
+    return text === undefined ? claim : { ...claim, text };
+  });
+}
+
 /** One annotated render of `slot`, in an open capture session: what `annotate` draws and the claims it drew from. */
-export async function drawSlot(runCapture, helpers, { component, slot = 'root', props = {}, aspects, routes = {}, scheme = 'light', demo = null }, whileHeld = async () => {}) {
+export async function drawSlot(runCapture, helpers, { component, slot = 'root', props = {}, aspects, routes = {}, scheme = 'light', demo = null, tokens = false }, whileHeld = async () => {}) {
   const { annotateSelector, captureWith, renderFor, slotsOf } = await import('../lib/renders.mjs');
   const known = await slotsOf(component);
   const selector = annotateSelector(component, slot);
-  const claims = claimsFor(selector, aspects, routes);
+  let claims = claimsFor(selector, aspects, routes);
   const cfg = { slots: known.length ? known : [...new Set(['root', slot])], annotate: { claims, scheme } };
-  const draw = (render) => captureWith(runCapture, helpers, { component, render, target: slot }, cfg, (out) => (out.absent ? null : whileHeld(out)));
+  const held = async (out) => {
+    if (out.absent) {
+      return null;
+    }
+    let redrawn = null;
+    if (tokens) {
+      claims = await withTokens(helpers, cfg.annotate.claims);
+      redrawn = await runCapture({ redraw: true, annotate: { ...cfg.annotate, claims } });
+    }
+    return (await whileHeld(redrawn ?? out)) ?? redrawn;
+  };
+  const draw = (render) => captureWith(runCapture, helpers, { component, render, target: slot }, cfg, held);
   if (!demo) {
     const render = renderFor(component, { props, slot });
     return { out: await draw(render), render, selector, claims };
@@ -116,7 +138,7 @@ export async function run(program, name, options) {
 
   const { withCapture } = await import('../lib/capture.mjs');
   const { out, render, selector, claims } = await withCapture(
-    (runCapture, helpers) => drawSlot(runCapture, helpers, { component, slot, props, aspects, routes, scheme, demo }, (drawn) => helpers.screenshotDrawn(drawn.frame, shot)),
+    (runCapture, helpers) => drawSlot(runCapture, helpers, { component, slot, props, aspects, routes, scheme, demo, tokens: Boolean(options.tokens) }, (drawn) => helpers.screenshotDrawn(drawn.frame, shot)),
     { themeFile, fonts, colorScheme: scheme, scale: 2, build, demoFile: demo?.file },
   );
   if (out.absent) {

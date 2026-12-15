@@ -40,6 +40,13 @@ test('margin is drawn by default when the component styles a margin, and on requ
   assert.deepEqual(margins(annotate('DialogTitle', '--props', 'gutterBottom=true').data), ['y=7px'], 'a margin the component inherits from Typography counts');
 });
 
+test('--tokens labels a density-themed IconButton with the tokens its CSS uses; off, px only', () => {
+  const theme = path.resolve(BIN, '../../test/fixtures/density.theme.ts');
+  const labels = (...args) => Object.fromEntries(annotate('IconButton', '--theme', theme, '--aspects', 'height,padding', ...args).data.items.map((i) => [`${i.kind === 'band' ? i.tone : 'size'}-${i.measures}`, i.label]));
+  assert.deepEqual(labels(), { 'size-y': '32px', 'padding-y': '4px', 'padding-x': '4px' });
+  assert.deepEqual(labels('--tokens'), { 'size-y': 'touchTarget (32px)', 'padding-y': '(touchTarget - 24px) / 2 (4px)', 'padding-x': 'xxSmall (4px)' });
+});
+
 test('--strict exits 1 when routes force labels onto each other', () => {
   const routes = path.join(dir, 'routes.json');
   fs.writeFileSync(routes, JSON.stringify({ 'padding-block': { gutter: 'right' }, height: { gutter: 'right' } }));

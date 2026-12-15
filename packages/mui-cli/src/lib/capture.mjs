@@ -134,7 +134,7 @@ async function noteBuild(build, note) {
 }
 
 /**
- * @param {(run: (cfg: object) => Promise<any>, helpers?: { screenshotElement: Function, screenshotDrawn: Function, forcePseudo: Function, interact: Function, renderSheet: Function, clear: Function }) => Promise<any>} fn
+ * @param {(run: (cfg: object) => Promise<any>, helpers?: { screenshotElement: Function, screenshotDrawn: Function, forcePseudo: Function, authoredStyles: Function, interact: Function, renderSheet: Function, clear: Function }) => Promise<any>} fn
  * @param {{ themeFile?: string, colorScheme?: 'light' | 'dark', scale?: number, width?: number, build?: { kind: string, version: string, path: string }, demoFile?: string }} [options]
  */
 export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts = [], colorScheme, scale = 1, width = 900, build = null, demoFile = null } = {}) {
@@ -189,6 +189,7 @@ export async function withCapture(fn, { themeFile, otherThemeFiles = [], fonts =
           screenshotElement: helper('screenshotElement'),
           screenshotDrawn: helper('screenshotDrawn'),
           forcePseudo: helper('forcePseudo'),
+          authoredStyles: helper('authoredStyles'),
           interact: helper('interact'),
           renderSheet: helper('renderSheet'),
           clear: helper('clear'),
